@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OXIDE AI</title>
+<style>
+:root{--bg:#0c0d10;--panel:#13151a;--panel2:#1a1d24;--line:#292e39;--text:#f1f3f7;--muted:#969eaf;--accent:#087f9f;--accent2:#159bbd;--acid:#c6ff00;--sidebar-width:270px;--font-size:15px}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;overflow:hidden;background:var(--bg);color:var(--text);font:var(--font-size)/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,textarea,input,select{font:inherit}button{cursor:pointer}
+.sidebar{width:var(--sidebar-width);flex-shrink:0;background:var(--panel);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:13px;z-index:5}
+.brand{display:flex;justify-content:space-between;align-items:center;padding:4px 0 16px;border-bottom:1px solid var(--line);font-weight:850;letter-spacing:.16em}
+.brand span:first-child{color:var(--accent)}.tag{font:11px monospace;color:var(--accent);background:#e05a2b20;padding:3px 8px;border:1px solid #e05a2b55;border-radius:5px}
+.primary,.secondary{border:0;border-radius:8px;padding:10px 13px;font-weight:650}.primary{background:var(--accent);color:white}.primary:hover{background:var(--accent2)}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.secondary:hover{border-color:var(--accent)}
+.section{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}.threads{overflow:auto;display:flex;flex-direction:column;gap:5px;flex:1}
+.thread{display:flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:8px;padding:8px;color:var(--muted)}.thread.active,.thread:hover{background:var(--panel2);color:var(--text);border-color:var(--line)}.thread-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;cursor:pointer}.delete{border:0;background:none;color:var(--muted);font-size:18px;padding:0 5px}.delete:hover{color:var(--accent)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}.topbar{height:58px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#0c0d10eF}.status{display:flex;align-items:center;gap:9px;color:var(--muted);font:12px monospace}.dot{width:8px;height:8px;border-radius:50%;background:#e05a2b}.dot.live{background:#22c55e}.dot.bad{background:#ef4444}.mobile-toggle{display:none}
+.messages{flex:1;overflow:auto;padding:28px 20px;display:flex;flex-direction:column;gap:20px}.hero{max-width:680px;margin:auto;text-align:center}.hero h1{font-size:36px;letter-spacing:.15em;margin:0 0 8px}.hero h1 span{color:var(--accent)}.hero p{color:var(--muted);margin:0 0 24px}.prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.prompt{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;text-align:left}.prompt:hover{border-color:var(--accent)}
+.msg{max-width:820px;width:100%;margin:auto;display:flex;gap:13px}.avatar{width:32px;height:32px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;font:700 11px monospace;background:var(--panel2);border:1px solid var(--line)}.msg.assistant .avatar{color:var(--accent);background:#e05a2b20;border-color:#e05a2b66}.content{min-width:0;flex:1;padding-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}.content pre{white-space:pre;overflow:auto;background:#08090c;padding:12px;border:1px solid var(--line);border-radius:8px}.content code{font-family:ui-monospace,monospace;background:var(--panel2);padding:2px 4px;border-radius:4px}
+.composer-area{padding:12px 20px 20px}.composer{max-width:820px;margin:auto;display:flex;gap:10px;align-items:flex-end;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.composer:focus-within{border-color:var(--accent)}#prompt{flex:1;resize:none;max-height:180px;min-height:28px;border:0;outline:0;background:transparent;color:var(--text);line-height:1.5}#prompt::placeholder{color:#777f90}.hint{max-width:820px;margin:6px auto 0;color:#727b8c;font-size:11px}
+.backdrop{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:18px;z-index:10}.backdrop.open{display:grid}.modal{width:min(480px,100%);background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:22px}.modal h2{margin:0 0 5px;font-size:19px}.modal p{margin:0 0 18px;color:var(--muted);font-size:13px}.field{margin:13px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.notice{max-width:820px;margin:0 auto;color:#fca5a5;font-size:13px}
+
+/* OXIDE appearance customization */
+body{background-color:var(--bg);background-image:var(--wallpaper,none);background-size:cover;background-position:center;background-attachment:fixed}
+.sidebar,.modal{backdrop-filter:blur(14px)}
+body.menu-right .sidebar{order:2;border-right:0;border-left:1px solid var(--line)}
+body.menu-right .main{order:1}
+body.compact .messages{gap:12px;padding-top:18px;padding-bottom:18px}
+body.compact .composer-area{padding-top:8px;padding-bottom:12px}
+body.compact .thread{padding:5px 7px}
+.brand .brand-name{color:var(--text);display:flex;align-items:center;gap:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brand .brand-name::before{content:"";display:inline-block;width:12px;height:12px;flex:0 0 12px;background:#c6ff00;box-shadow:0 0 12px #c6ff0080;border-radius:2px}
+.settings-scroll{max-height:min(72vh,680px);overflow:auto;padding-right:4px}
+.field input[type=color]{height:42px;padding:4px}
+.field input[type=range]{padding:0;accent-color:var(--accent)}
+.field .help{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.modal{width:min(560px,100%);max-height:90dvh;overflow:auto}
+@media(max-width:720px){body.menu-right .sidebar{inset:0 0 0 auto;transform:translateX(105%)}body.menu-right .sidebar.open{transform:translateX(0)}}
+
+@media(max-width:720px){.sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-105%);transition:transform .2s;width:275px}.sidebar.open{transform:translateX(0)}.mobile-toggle{display:inline-block;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:5px 9px;margin-right:10px}.top-left{display:flex;align-items:center}.messages{padding:20px 13px}.composer-area{padding:10px 12px 14px}.prompts{grid-template-columns:1fr}.hero h1{font-size:29px}}
+</style>
+</head>
+<body>
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><span class="brand-name" id="brand-name">OXIDE</span><span class="tag">GROQ</span></div>
+  <button class="primary" id="new-thread">+ New Thread</button>
+  <div class="section">Conversations</div>
+  <div class="threads" id="threads"></div>
+  <button class="secondary" id="open-settings">Settings &amp; Appearance</button>
+</aside>
+<main class="main">
+  <header class="topbar">
+    <div class="top-left"><button class="mobile-toggle" id="mobile-toggle" aria-label="Open menu">☰</button><div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Checking Groq…</span></div></div>
+    <div class="status">OXIDE v3.1</div>
+  </header>
+  <section class="messages" id="messages"></section>
+  <div class="composer-area">
+    <form class="composer" id="composer">
+      <textarea id="prompt" rows="1" placeholder="Message OXIDE…" required></textarea>
+      <button class="primary" id="send" type="submit">Send</button>
+    </form>
+    <div class="hint">Enter to send · Shift + Enter for a new line</div>
+  </div>
+</main>
+<div class="backdrop" id="settings-modal">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <h2 id="settings-title">OXIDE Settings</h2>
+    <p>Your Groq API key stays on the server in .env or your hosting environment variables. It is never stored in this browser.</p>
+    <div class="settings-scroll">
+      <div class="section">AI settings</div>
+      <div class="field"><label for="model">Groq model ID</label><input id="model" value="openai/gpt-oss-120b" autocomplete="off"></div>
+      <div class="field"><label for="instructions">System instructions</label><textarea id="instructions" rows="3">You are Oxide, a clear, fast, and helpful AI assistant.</textarea></div>
+      <div class="section">Customize your menu</div>
+      <div class="field"><label for="app-name">Website / menu name</label><input id="app-name" maxlength="24" value="OXIDE"></div>
+      <div class="field"><label for="menu-side">Menu position</label><select id="menu-side"><option value="left">Left side</option><option value="right">Right side</option></select></div>
+      <div class="field"><label for="menu-width">Menu width: <span id="menu-width-label">270</span> px</label><input id="menu-width" type="range" min="220" max="380" value="270"></div>
+      <div class="field"><label for="compact-mode">Layout spacing</label><select id="compact-mode"><option value="normal">Normal</option><option value="compact">Compact</option></select></div>
+      <div class="section">Customize background &amp; colors</div>
+      <div class="field"><label for="bg-color">Page background</label><input id="bg-color" type="color" value="#0c0d10"></div>
+      <div class="field"><label for="panel-color">Menu / panel color</label><input id="panel-color" type="color" value="#13151a"></div>
+      <div class="field"><label for="accent-color">Accent color</label><input id="accent-color" type="color" value="#087f9f"></div>
+      <div class="field"><label for="text-color">Text color</label><input id="text-color" type="color" value="#f1f3f7"></div>
+      <div class="field"><label for="wallpaper">Background image URL (optional)</label><input id="wallpaper" type="url" placeholder="https://example.com/background.jpg"><span class="help">Use a public image URL. Leave blank for a plain color background.</span></div>
+    </div>
+    <div class="actions"><button class="secondary" id="reset-appearance" type="button">Reset appearance</button><button class="secondary" id="cancel-settings" type="button">Close</button><button class="primary" id="save-settings" type="button">Save settings</button></div>
+  </section>
+</div>
+<script>
+"use strict";
+const THREADS_KEY = "oxide_threads_v4";
+const PREFS_KEY = "oxide_prefs_v4";
+const defaultPrefs = { model: "openai/gpt-oss-120b", instructions: "You are Oxide, a clear, fast, and helpful AI assistant." };
+const defaultAppearance = { name:"OXIDE", menuSide:"left", menuWidth:270, compact:false, bg:"#0c0d10", panel:"#13151a", accent:"#087f9f", text:"#f1f3f7", wallpaper:"" };
+let appearance = {...defaultAppearance, ...safeRead("oxide_appearance_v1", {})};
+let prefs = {...defaultPrefs, ...safeRead(PREFS_KEY, {})};
+let threads = safeRead(THREADS_KEY, []);
+if (!Array.isArray(threads)) threads = [];
+let activeId = threads[0]?.id || null;
+let busy = false;
+
+const $ = id => document.getElementById(id);
+const messagesEl = $("messages"), threadsEl = $("threads"), promptEl = $("prompt");
+function safeRead(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+function persist() { localStorage.setItem(THREADS_KEY, JSON.stringify(threads)); localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); localStorage.setItem("oxide_appearance_v1", JSON.stringify(appearance)); }
+function applyAppearance() {
+  const root=document.documentElement;
+  root.style.setProperty("--bg",appearance.bg);
+  root.style.setProperty("--panel",appearance.panel);
+  root.style.setProperty("--panel2",mixColor(appearance.panel,"#ffffff",0.07));
+  root.style.setProperty("--line",mixColor(appearance.panel,"#ffffff",0.14));
+  root.style.setProperty("--accent",appearance.accent);
+  root.style.setProperty("--accent2",mixColor(appearance.accent,"#ffffff",0.18));
+  root.style.setProperty("--text",appearance.text);
+  root.style.setProperty("--sidebar-width",`${appearance.menuWidth}px`);
+  document.body.classList.toggle("menu-right",appearance.menuSide==="right");
+  document.body.classList.toggle("compact",!!appearance.compact);
+  document.body.style.setProperty("--wallpaper",appearance.wallpaper ? `url("${appearance.wallpaper.replace(/[\"\\]/g,"\\$&")}")` : "none");
+  $("brand-name").textContent=(appearance.name || "OXIDE");
+}
+function mixColor(hex,other,amount){
+  const a=hex.match(/[a-f0-9]{2}/gi)||["00","00","00"],b=other.match(/[a-f0-9]{2}/gi)||["ff","ff","ff"];
+  return "#"+a.slice(0,3).map((v,i)=>Math.round(parseInt(v,16)*(1-amount)+parseInt(b[i],16)*amount).toString(16).padStart(2,"0")).join("");
+}
+function fillAppearanceControls(){
+  $("app-name").value=appearance.name; $("menu-side").value=appearance.menuSide; $("menu-width").value=appearance.menuWidth;
+  $("menu-width-label").textContent=appearance.menuWidth; $("compact-mode").value=appearance.compact?"compact":"normal";
+  $("bg-color").value=appearance.bg; $("panel-color").value=appearance.panel; $("accent-color").value=appearance.accent;
+  $("text-color").value=appearance.text; $("wallpaper").value=appearance.wallpaper;
+}
+function activeThread() { return threads.find(t => t.id === activeId) || null; }
+function newThread() {
+  const t = {id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), title:"New Thread", messages:[]};
+  threads.unshift(t); activeId=t.id; persist(); renderAll(); promptEl.focus(); $("sidebar").classList.remove("open");
+}
+function deleteThread(id) {
+  threads = threads.filter(t => t.id !== id);
+  if (activeId === id) activeId = threads[0]?.id || null;
+  persist(); renderAll();
+}
+function renderThreads() {
+  threadsEl.replaceChildren();
+  for (const t of threads) {
+    const row=document.createElement("div"); row.className="thread"+(t.id===activeId?" active":"");
+    const name=document.createElement("span"); name.className="thread-name"; name.textContent=t.title || "New Thread";
+    name.addEventListener("click",()=>{activeId=t.id;renderAll();$("sidebar").classList.remove("open");});
+    const del=document.createElement("button"); del.className="delete"; del.type="button"; del.title="Delete conversation"; del.setAttribute("aria-label","Delete conversation"); del.textContent="×";
+    del.addEventListener("click",()=>{if(confirm("Delete this conversation?")) deleteThread(t.id);});
+    row.append(name,del); threadsEl.append(row);
+  }
+}
+function addMessage(role, content) {
+  const row=document.createElement("article"); row.className="msg "+role;
+  const avatar=document.createElement("div"); avatar.className="avatar"; avatar.textContent=role==="user"?"YOU":"OX";
+  const body=document.createElement("div"); body.className="content"; body.textContent=content;
+  row.append(avatar,body); messagesEl.append(row); messagesEl.scrollTop=messagesEl.scrollHeight;
+}
+function renderMessages() {
+  messagesEl.replaceChildren();
+  const t=activeThread();
+  if (!t || !t.messages.length) {
+    const hero=document.createElement("div"); hero.className="hero";
+    const h=document.createElement("h1"); h.append("OX",Object.assign(document.createElement("span"),{textContent:"IDE"}));
+    const p=document.createElement("p"); p.textContent="A clean workspace for thinking, building, and getting things done.";
+    const cards=document.createElement("div"); cards.className="prompts";
+    ["Explain a difficult topic simply","Help me write or improve code","Give me ideas for a new project","Summarize something for me"].forEach(label=>{
+      const b=document.createElement("button"); b.type="button"; b.className="prompt"; b.textContent=label;
+      b.addEventListener("click",()=>{promptEl.value=label;promptEl.focus();}); cards.append(b);
+    });
+    hero.append(h,p,cards); messagesEl.append(hero); return;
+  }
+  t.messages.forEach(m=>addMessage(m.role,m.content));
+}
+function renderAll(){renderThreads();renderMessages();}
+async function checkStatus(){
+  const dot=$("status-dot"), label=$("status-text");
+  label.textContent="Checking Groq…";
+  try {
+    const response=await fetch("/api/status",{cache:"no-store"});
+    if(!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
+    const data=await response.json();
+    dot.classList.toggle("live",!!data.connected);
+    dot.classList.toggle("bad",!data.connected);
+    label.textContent=data.connected?`${data.model} · Groq connected`:data.message || (data.configured?"Groq connection failed":"API key missing");
+    label.title=data.message || "";
+  } catch(error) {
+    dot.classList.remove("live"); dot.classList.add("bad");
+    label.textContent="Server not connected — start npm start";
+    label.title=error.message;
+  }
+}
+async function sendMessage(text) {
+  if (busy || !text.trim()) return;
+  if (!activeThread()) newThread();
+  const t=activeThread(), clean=text.trim();
+  t.messages.push({role:"user",content:clean});
+  if (t.messages.filter(m=>m.role==="user").length===1) t.title=clean.slice(0,36);
+  persist(); renderAll(); promptEl.value=""; promptEl.style.height="auto";
+  busy=true; $("send").disabled=true; $("send").textContent="Thinking…";
+  const pending=document.createElement("article"); pending.className="msg assistant";
+  const av=document.createElement("div"); av.className="avatar"; av.textContent="OX";
+  const body=document.createElement("div"); body.className="content"; body.textContent="Thinking…";
+  pending.append(av,body); messagesEl.append(pending); messagesEl.scrollTop=messagesEl.scrollHeight;
+  try {
+    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      messages:t.messages.map(m=>({role:m.role,content:m.content})),model:prefs.model,instructions:prefs.instructions
+    })});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+    t.messages.push({role:"assistant",content:data.reply}); persist();
+    body.textContent=data.reply;
+  } catch(err) {
+    body.textContent="Error: "+err.message;
+  } finally {
+    busy=false; $("send").disabled=false; $("send").textContent="Send"; renderThreads(); messagesEl.scrollTop=messagesEl.scrollHeight; promptEl.focus();
+  }
+}
+$("new-thread").addEventListener("click",newThread);
+$("composer").addEventListener("submit",e=>{e.preventDefault();sendMessage(promptEl.value);});
+promptEl.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("composer").requestSubmit();}});
+promptEl.addEventListener("input",()=>{promptEl.style.height="auto";promptEl.style.height=Math.min(promptEl.scrollHeight,180)+"px";});
+$("mobile-toggle").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
+$("open-settings").addEventListener("click",()=>{$("model").value=prefs.model;$("instructions").value=prefs.instructions;fillAppearanceControls();$("settings-modal").classList.add("open");});
+$("cancel-settings").addEventListener("click",()=>$("settings-modal").classList.remove("open"));
+$("settings-modal").addEventListener("click",e=>{if(e.target===$("settings-modal"))$("settings-modal").classList.remove("open");});
+$("menu-width").addEventListener("input",()=>$("menu-width-label").textContent=$("menu-width").value);
+$("reset-appearance").addEventListener("click",()=>{appearance={...defaultAppearance};fillAppearanceControls();applyAppearance();persist();});
+$("save-settings").addEventListener("click",()=>{
+  const model=$("model").value.trim();
+  if(!model){alert("Enter a Groq model ID.");return;}
+  prefs={model,instructions:$("instructions").value.trim()||defaultPrefs.instructions};
+  const wallpaper=$("wallpaper").value.trim();
+  if(wallpaper && !/^https?:\/\//i.test(wallpaper)){alert("Background image must be a public http:// or https:// URL.");return;}
+  appearance={name:$("app-name").value.trim().slice(0,24)||"OXIDE",menuSide:$("menu-side").value,menuWidth:Number($("menu-width").value),compact:$("compact-mode").value==="compact",bg:$("bg-color").value,panel:$("panel-color").value,accent:$("accent-color").value,text:$("text-color").value,wallpaper};
+  persist();applyAppearance();$("settings-modal").classList.remove("open");checkStatus();
+});
+applyAppearance();renderAll();checkStatus();
+</script>
+</body>
+</html>
