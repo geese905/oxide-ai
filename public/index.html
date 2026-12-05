@@ -147,6 +147,7 @@ body.compact .thread{padding:5px 7px}
       <button type="button" data-secret-view="messaging-view">💬 Messages</button>
       <button type="button" data-secret-view="youtube-view">▶ YouTube</button>
       <button type="button" data-secret-view="tiktok-view">♪ TikTok</button>
+      <button type="button" data-secret-view="mp3-view">♫ MP3 Player</button>
       <button type="button" data-secret-view="browser-view">🌐 Web Viewer</button>
       <button type="button" data-secret-view="ai-view">✦ Coming Soon</button>
     </div>
@@ -211,18 +212,28 @@ body.compact .thread{padding:5px 7px}
     <section class="secret-view" id="youtube-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>YouTube</h3>
-      <p style="color:var(--muted)">Paste a YouTube video or Shorts link to view its embed here. Access still depends on your network.</p>
-      <div class="msg-inline"><input id="youtube-url" placeholder="https://www.youtube.com/watch?v=..."><button class="primary" id="youtube-load" type="button">Load video</button></div>
+      <p style="color:var(--muted)">Paste a YouTube video, Shorts, or playlist link. Playlist links load the playlist player. Access still depends on your network.</p>
+      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video or playlist URL"><button class="primary" id="youtube-load" type="button">Load</button></div>
       <iframe id="youtube-frame" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
       <p id="youtube-note" style="color:var(--muted);font-size:12px"></p>
     </section>
     <section class="secret-view" id="tiktok-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>TikTok</h3>
-      <p style="color:var(--muted)">Paste a TikTok video link to try its official embed. Access still depends on your network.</p>
-      <div class="msg-inline"><input id="tiktok-url" placeholder="https://www.tiktok.com/@user/video/..."><button class="primary" id="tiktok-load" type="button">Load video</button></div>
+      <p style="color:var(--muted)">Paste one TikTok video link per line to make a queue. TikTok doesn't provide a reliable official playlist player, so use Next / Previous to move through your list.</p>
+      <textarea id="tiktok-url" rows="4" placeholder="Paste TikTok video URLs, one per line" style="width:100%;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px"></textarea>
+      <div class="msg-inline" style="justify-content:flex-start;margin-top:8px"><button class="primary" id="tiktok-load" type="button">Load list</button><button class="secondary" id="tiktok-prev" type="button">Previous</button><button class="secondary" id="tiktok-next" type="button">Next</button><span id="tiktok-count" style="color:var(--muted)">0 / 0</span></div>
       <iframe id="tiktok-frame" title="TikTok video" allow="fullscreen" style="width:100%;height:620px;max-height:70vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
       <p id="tiktok-note" style="color:var(--muted);font-size:12px"></p>
+    </section>
+    <section class="secret-view" id="mp3-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
+      <h3>OXIDE MP3 Player</h3>
+      <p style="color:var(--muted)">Choose MP3 or other audio files from your device. Files play locally in this browser and are not uploaded.</p>
+      <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
+      <div id="mp3-list" style="display:flex;flex-direction:column;gap:6px;margin:12px 0"></div>
+      <audio id="mp3-audio" controls style="width:100%;margin-top:10px"></audio>
+      <p id="mp3-note" style="color:var(--muted);font-size:12px">Select files to build your local playlist.</p>
     </section>
     <section class="secret-view" id="browser-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
@@ -408,26 +419,64 @@ function safeHttpsUrl(value){
 $("youtube-load").addEventListener("click",()=>{
   const url=safeHttpsUrl($("youtube-url").value.trim());
   if(!url || !["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname)){
-    $("youtube-note").textContent="Enter a valid YouTube HTTPS video link.";return;
+    $("youtube-note").textContent="Enter a valid YouTube HTTPS video or playlist link.";return;
   }
+  const list=url.searchParams.get("list");
   let id="";
   if(url.hostname==="youtu.be") id=url.pathname.slice(1).split("/")[0];
   else if(url.pathname==="/watch") id=url.searchParams.get("v")||"";
   else if(url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/embed/")) id=url.pathname.split("/")[2]||"";
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id)){$("youtube-note").textContent="That link doesn't look like a standard YouTube video.";return;}
+  if(list && /^[A-Za-z0-9_-]+$/.test(list)){
+    const base=id && /^[A-Za-z0-9_-]{11}$/.test(id) ? "https://www.youtube-nocookie.com/embed/"+id : "https://www.youtube-nocookie.com/embed/videoseries";
+    $("youtube-frame").src=base+"?list="+encodeURIComponent(list);
+    $("youtube-note").textContent="Playlist loaded. YouTube controls let you browse the playlist. If playback is blocked, check network access.";
+    return;
+  }
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)){$("youtube-note").textContent="That link doesn't look like a video or playlist URL.";return;}
   $("youtube-frame").src="https://www.youtube-nocookie.com/embed/"+id;
   $("youtube-note").textContent="If the player is blocked, your network or YouTube settings may not allow it.";
 });
+let tiktokQueue=[],tiktokIndex=0;
+function showTikTokQueueItem(){
+  if(!tiktokQueue.length){$("tiktok-count").textContent="0 / 0";return;}
+  const id=tiktokQueue[tiktokIndex];
+  $("tiktok-frame").src="https://www.tiktok.com/player/v1/"+id+"?music_info=1&description=1";
+  $("tiktok-count").textContent=(tiktokIndex+1)+" / "+tiktokQueue.length;
+}
 $("tiktok-load").addEventListener("click",()=>{
-  const url=safeHttpsUrl($("tiktok-url").value.trim());
-  if(!url || !["tiktok.com","www.tiktok.com","m.tiktok.com"].includes(url.hostname)){
-    $("tiktok-note").textContent="Enter a valid TikTok HTTPS video link.";return;
+  const raw=$("tiktok-url").value.trim().split(/[\s,]+/).filter(Boolean);
+  const ids=[];
+  for(const value of raw){
+    const url=safeHttpsUrl(value);
+    if(!url || !["tiktok.com","www.tiktok.com","m.tiktok.com"].includes(url.hostname))continue;
+    const match=url.pathname.match(/\/video\/(\d+)/);
+    if(match && !ids.includes(match[1]))ids.push(match[1]);
   }
-  const match=url.pathname.match(/\/video\/(\d+)/);
-  if(!match){$("tiktok-note").textContent="Use a TikTok video URL containing /video/ and its video ID.";return;}
-  $("tiktok-frame").src="https://www.tiktok.com/player/v1/"+match[1]+"?music_info=1&description=1";
-  $("tiktok-note").textContent="If the player is blocked, your network or TikTok settings may not allow it.";
+  if(!ids.length){$("tiktok-note").textContent="No valid TikTok video links found. Paste video URLs containing /video/.";return;}
+  tiktokQueue=ids;tiktokIndex=0;showTikTokQueueItem();
+  $("tiktok-note").textContent="Loaded "+ids.length+" video(s). Use Next and Previous to move through your queue.";
 });
+$("tiktok-prev").addEventListener("click",()=>{if(tiktokQueue.length){tiktokIndex=(tiktokIndex-1+tiktokQueue.length)%tiktokQueue.length;showTikTokQueueItem();}});
+$("tiktok-next").addEventListener("click",()=>{if(tiktokQueue.length){tiktokIndex=(tiktokIndex+1)%tiktokQueue.length;showTikTokQueueItem();}});
+let mp3Items=[],mp3Urls=[],mp3Index=0;
+function playMp3Item(index){
+  if(index<0||index>=mp3Items.length)return;
+  mp3Index=index;$("mp3-audio").src=mp3Urls[index];$("mp3-audio").play().catch(()=>{});
+  $("mp3-note").textContent="Playing "+mp3Items[index].name+" ("+(index+1)+" of "+mp3Items.length+").";
+  [...$("mp3-list").children].forEach((el,i)=>el.style.borderColor=i===index?"var(--acid)":"var(--line)");
+}
+$("mp3-files").addEventListener("change",()=>{
+  mp3Urls.forEach(URL.revokeObjectURL);mp3Items=Array.from($("mp3-files").files||[]).filter(file=>file.type.startsWith("audio/")||/\.mp3$/i.test(file.name));
+  mp3Urls=mp3Items.map(file=>URL.createObjectURL(file));mp3Index=0;
+  const list=$("mp3-list");list.replaceChildren();
+  mp3Items.forEach((file,i)=>{
+    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=(i+1)+". "+file.name;button.style.textAlign="left";
+    button.addEventListener("click",()=>playMp3Item(i));list.append(button);
+  });
+  $("mp3-note").textContent=mp3Items.length?mp3Items.length+" audio file(s) loaded on this device.":"No supported audio files selected.";
+  if(mp3Items.length)playMp3Item(0);else $("mp3-audio").removeAttribute("src");
+});
+$("mp3-audio").addEventListener("ended",()=>{if(mp3Index+1<mp3Items.length)playMp3Item(mp3Index+1);});
 $("browser-load").addEventListener("click",()=>{
   const url=safeHttpsUrl($("browser-url").value.trim());
   if(!url){$("browser-note").textContent="Enter a valid HTTPS address.";return;}
