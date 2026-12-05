@@ -121,8 +121,15 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
 .secret-panel canvas{display:block;width:min(100%,720px);height:auto;aspect-ratio:1;max-height:70vh;object-fit:contain}
 
 #code-input{min-height:clamp(240px,42vh,620px);resize:vertical}
-#code-preview{height:clamp(320px,60vh,760px)!important}
+#code-preview{display:block;width:100%;height:clamp(360px,68vh,820px)!important;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:9px}
 .secret-view iframe{max-width:100%}
+/* Full-window Code Lab runner: preview content gets the whole viewport, not a short cropped box. */
+#code-preview-overlay{position:fixed;inset:0;z-index:100;display:none;background:#090b10}
+#code-preview-overlay.open{display:flex;flex-direction:column}
+#code-preview-overlay .preview-topbar{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:#151922;border-bottom:1px solid #343b49;color:#f1f3f7}
+#code-preview-overlay iframe{display:block;flex:1 1 auto;width:100%;height:calc(100dvh - 54px);min-height:0;border:0;background:#fff}
+body.code-preview-open{overflow:hidden}
+@media(max-width:650px){#code-preview-overlay .preview-topbar{height:50px;flex-basis:50px;padding:6px 10px}#code-preview-overlay iframe{height:calc(100dvh - 50px)}}
 #snake-canvas{max-width:min(100%,720px);max-height:70vh}
 @media(max-width:650px){.msg-room-heading{flex-wrap:wrap}.msg-room-heading .msg-room-title{min-width:100%}}
 #mp3-list button{overflow-wrap:anywhere;max-width:100%;text-align:left}
@@ -459,6 +466,13 @@ body.phone-mode .network-indicators{gap:7px}
       <p id="browser-note" style="color:var(--muted);font-size:12px">Pages open using the same browser profile as OXIDE. Sign in on the official site if needed.</p>
     </section>
   </section>
+</div>
+<div id="code-preview-overlay" aria-hidden="true">
+  <div class="preview-topbar">
+    <strong>OXIDE · CODE LAB PREVIEW</strong>
+    <button class="secondary" id="close-code-preview" type="button">✕ Close preview</button>
+  </div>
+  <iframe id="code-preview-overlay-frame" title="Full-screen Code Lab preview" sandbox="allow-scripts"></iframe>
 </div>
 <script>
 "use strict";
@@ -900,12 +914,31 @@ function openBrowserAddress(value){
 $("browser-load").addEventListener("click",()=>openBrowserAddress($("browser-url").value));
 $("browser-url").addEventListener("keydown",event=>{if(event.key==="Enter")openBrowserAddress($("browser-url").value);});
 document.querySelectorAll("[data-browser-url]").forEach(button=>button.addEventListener("click",()=>openBrowserAddress(button.dataset.browserUrl)));
+function openCodePreview(source){
+  $("code-preview").srcdoc=source;
+  $("code-preview-overlay-frame").srcdoc=source;
+  $("code-preview-overlay").classList.add("open");
+  $("code-preview-overlay").setAttribute("aria-hidden","false");
+  document.body.classList.add("code-preview-open");
+}
+function closeCodePreview(){
+  $("code-preview-overlay").classList.remove("open");
+  $("code-preview-overlay").setAttribute("aria-hidden","true");
+  document.body.classList.remove("code-preview-open");
+}
 $("run-code").addEventListener("click",()=>{
   const source=$("code-input").value;
-  $("code-preview").srcdoc=source;
+  openCodePreview(source);
   localStorage.setItem("oxide_code_lab_v1",source);
   scheduleCloudSave();
-  $("code-save-note").textContent="Preview updated · draft saved";
+  $("code-save-note").textContent="Preview opened in full-screen overlay · draft saved";
+});
+$("close-code-preview").addEventListener("click",closeCodePreview);
+$("code-preview-overlay").addEventListener("click",event=>{
+  if(event.target===$("code-preview-overlay"))closeCodePreview();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&$("code-preview-overlay").classList.contains("open"))closeCodePreview();
 });
 $("download-code").addEventListener("click",()=>{
   const blob=new Blob([$("code-input").value],{type:"text/html;charset=utf-8"});
@@ -924,7 +957,7 @@ function renderSavedGames(){
   if(!savedGames.length){const p=document.createElement("p");p.textContent="No saved games yet.";p.style.color="var(--muted)";list.append(p);return;}
   savedGames.forEach((game,index)=>{
     const row=document.createElement("div");row.style.display="flex";row.style.gap="7px";
-    const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="▶ "+game.name;open.style.flex="1";open.addEventListener("click",()=>{$("code-input").value=game.code;$("code-preview").srcdoc=game.code;showSecretPage("code-view");});
+    const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="▶ "+game.name;open.style.flex="1";open.addEventListener("click",()=>{$("code-input").value=game.code;showSecretPage("code-view");openCodePreview(game.code);});
     const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Delete";del.addEventListener("click",()=>{savedGames.splice(index,1);localStorage.setItem("oxide_saved_games_v1",JSON.stringify(savedGames));renderSavedGames();persist();});
     row.append(open,del);list.append(row);
   });
