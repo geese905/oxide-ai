@@ -185,7 +185,8 @@ export function attachMessaging(app) {
   app.post("/api/account/audio", ...auth, express.raw({type:()=>true,limit:"15mb"}), async(req,res,next)=>{
     try{
       if(!Buffer.isBuffer(req.body)||!req.body.length)return res.status(400).json({error:"Choose an audio file to upload."});
-      const mime=String(req.headers["x-audio-type"]||"audio/mpeg").slice(0,100);
+      const requestedMime=String(req.headers["x-audio-type"]||"audio/mpeg").slice(0,100);
+      const mime=/^audio\/[a-z0-9.+-]+$/i.test(requestedMime)?requestedMime:"audio/mpeg";
       if(!mime.startsWith("audio/")&&!/\.mp3$/i.test(String(req.headers["x-file-name"]||"")))return res.status(415).json({error:"Only audio files are supported."});
       const filename=decodeURIComponent(String(req.headers["x-file-name"]||"song.mp3")).replace(/[\\/\\r\\n\\0]/g,"_").slice(0,180)||"song.mp3";
       const usage=await pool.query("SELECT COALESCE(SUM(file_size),0)::bigint AS bytes FROM oxide_audio_tracks WHERE user_id=$1",[req.oxideUser.id]);
