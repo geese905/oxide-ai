@@ -2,144 +2,382 @@
 (() => {
   const $ = id => document.getElementById(id);
   if (!$("games-view")) return;
-  let activeCode = null, roomTimer = null, currentRoom = null;
-  const api = async (url, options={}) => {
-    const response = await fetch(url,{credentials:"same-origin",...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"Request failed.");
+
+  let activeCode = null;
+  let roomTimer = null;
+  let currentRoom = null;
+  let discardSelection = new Set();
+  let refreshInFlight = false;
+  let roomInFlight = false;
+
+  const api = async (url, options = {}) => {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      ...options,
+      headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
     return data;
   };
-  const say = value => { $("games-feedback").textContent=value||""; };
+  const say = value => { $("games-feedback").textContent = value || ""; };
   const json = value => JSON.stringify(value);
-  function roomCard(room) {
-    const card=document.createElement("div");card.className="game-room-card";
-    const heading=document.createElement("strong");heading.textContent=room.title+" · "+room.game.toUpperCase();
-    const meta=document.createElement("small");meta.textContent="Room "+room.code+" · "+room.players.length+"/6 players · "+room.phase;
-    const join=document.createElement("button");join.className="secondary";join.type="button";join.textContent="Open";
-    join.addEventListener("click",()=>joinRoom(room.code));
-    card.append(heading,meta,join);return card;
-  }
-  async function refreshRooms(){
-    try{
-      const data=await api("/api/games/rooms");
-      const list=$("game-room-list");list.replaceChildren();
-      if(!data.rooms.length){const p=document.createElement("p");p.textContent="No waiting rooms yet. Create one or join with a code.";list.append(p);}
-      data.rooms.forEach(room=>list.append(roomCard(room)));
-    }catch(e){say(e.message);}
-  }
-  async function createRoom(game){
-    try{
-      const title=$("game-room-title").value.trim();
-      const data=await api("/api/games/rooms",{method:"POST",body:json({game,title})});
-      $("game-room-title").value="";await joinRoom(data.room.code);
-    }catch(e){say(e.message);}
-  }
-  async function joinRoom(code){
-    try{
-      const data=await api("/api/games/rooms/"+encodeURIComponent(code)+"/join",{method:"POST",body:"{}"});
-      activeCode=data.room.code;currentRoom=data.room;
-      $("game-room-code").value=activeCode;
-      renderRoom(currentRoom);say("Joined room "+activeCode+".");
-      clearInterval(roomTimer);roomTimer=setInterval(()=>loadRoom(),1800);
-      await refreshRooms();
-    }catch(e){say(e.message);}
-  }
-  async function loadRoom(){
-    if(!activeCode)return;
-    try{const data=await api("/api/games/rooms/"+encodeURIComponent(activeCode));currentRoom=data.room;renderRoom(currentRoom);}
-    catch(e){say(e.message);clearInterval(roomTimer);}
-  }
-  function renderRoom(room){
-    const panel=$("game-active-room");panel.hidden=false;
-    $("game-room-heading").textContent=room.title+" · "+room.game.toUpperCase()+" · "+room.code;
-    const players=$("game-player-list");players.replaceChildren();
-    room.players.forEach(p=>{
-      const item=document.createElement("div");item.className="game-player";
-      const name=document.createElement("span");name.textContent="@"+p.username+(room.turn===p.username?" · TURN":"");
-      const chips=document.createElement("small");chips.textContent=p.chips+" fake chips";
-      item.append(name,chips);
-      if(p.hand?.length){
-        const cards=document.createElement("div");cards.className="game-cards";
-        p.hand.forEach((c,i)=>{
-          const card=document.createElement("label");card.className="game-playing-card";
-          const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="poker-discard";checkbox.value=String(i);checkbox.hidden=room.game!=="poker"||room.phase!=="draw"||p.username!==$("games-view").dataset.username;
-          card.append(checkbox,document.createTextNode((c.value===14?"A":c.value===13?"K":c.value===12?"Q":c.value===11?"J":c.value)+c.suit));
-          cards.append(card);
-        });
-        item.append(cards);
-      }else if(room.game==="blackjack"&&room.phase==="playing"&&p.username!==$("games-view").dataset.username){
-        const note=document.createElement("small");note.textContent="Cards hidden";item.append(note);
-      }
-      if(p.score!==null&&p.score!==undefined){const score=document.createElement("small");score.textContent="Score: "+p.score;item.append(score);}
-      players.append(item);
-    });
-    const dealer=$("game-dealer");dealer.textContent=room.dealer?.length?"Dealer: "+room.dealer.map(c=>(c.value===14?"A":c.value===13?"K":c.value===12?"Q":c.value===11?"J":c.value)+c.suit).join("  "):"";
-    $("game-status").textContent=room.winner||("Phase: "+room.phase+(room.turn?" · Turn: @"+room.turn:""));
-    const host=room.players[0]?.username===$("games-view").dataset.username;
-    $("game-start").hidden=!(room.phase==="waiting"&&host);
-    $("game-blackjack-actions").hidden=room.game!=="blackjack"||room.phase!=="playing";
-    $("game-poker-actions").hidden=room.game!=="poker"||room.phase!=="draw";
-    $("game-poker-draw").disabled=room.turn!==$("games-view").dataset.username;
-    $("game-hit").disabled=room.turn!==$("games-view").dataset.username;
-    $("game-stand").disabled=room.turn!==$("games-view").dataset.username;
-    $("game-start").disabled=room.players.length<2;
-  }
-  async function action(action,extra={}){
-    if(!activeCode)return;
-    try{const data=await api("/api/games/rooms/"+encodeURIComponent(activeCode)+"/action",{method:"POST",body:json({action,...extra})});currentRoom=data.room;renderRoom(currentRoom);say("Game updated.");}
-    catch(e){say(e.message);}
-  }
-  async function leaveRoom(){
-    if(activeCode){try{await api("/api/games/rooms/"+encodeURIComponent(activeCode)+"/leave",{method:"POST",body:"{}"});}catch{}}
-    activeCode=null;currentRoom=null;clearInterval(roomTimer);$("game-active-room").hidden=true;await refreshRooms();
-  }
-  async function publishGame(){
-    try{
-      const title=$("community-title").value.trim();
-      const html=$("code-input").value;
-      const data=await api("/api/community/games",{method:"POST",body:json({title,description:"Community game made in OXIDE Code Lab",html})});
-      $("community-title").value="";say("Published "+data.game.title+" to the community library.");await refreshCommunity();
-    }catch(e){say(e.message);}
-  }
-  async function refreshCommunity(){
-    try{
-      const data=await api("/api/community/games"),list=$("community-game-list");list.replaceChildren();
-      if(!data.games.length){const p=document.createElement("p");p.textContent="No community games published yet.";list.append(p);}
-      data.games.forEach(game=>{
-        const row=document.createElement("div");row.className="game-room-card";
-        const title=document.createElement("strong");title.textContent=game.title;
-        const author=document.createElement("small");author.textContent="by @"+game.author+" · "+game.description;
-        const play=document.createElement("button");play.type="button";play.className="secondary";play.textContent="Play";
-        play.addEventListener("click",async()=>{
-          try{
-            const full=await api("/api/community/games/"+game.id);
-            $("community-preview-title").textContent=full.game.title+" · by @"+full.game.author;
-            $("community-preview").srcdoc=full.game.html;
-            $("community-preview-wrap").hidden=false;
-          }catch(e){say(e.message);}
-        });
-        row.append(title,author,play);list.append(row);
+  const username = () => {
+    const welcome = $("msg-welcome")?.textContent || "";
+    const match = welcome.match(/@([a-z0-9_]+)/i);
+    return match ? match[1].toLowerCase() : "";
+  };
+  const cardRank = value => ({14:"A",13:"K",12:"Q",11:"J"}[value] || String(value));
+  const cardIsRed = suit => suit === "♥" || suit === "♦";
+
+  function makeCard(card, options = {}) {
+    const { selectable = false, index = -1 } = options;
+    const label = document.createElement("label");
+    label.className = "game-playing-card " + (cardIsRed(card.suit) ? "red-card" : "black-card");
+    if (selectable) {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "poker-discard";
+      checkbox.value = String(index);
+      checkbox.checked = discardSelection.has(index);
+      checkbox.setAttribute("aria-label", "Discard " + cardRank(card.value) + card.suit);
+      label.classList.toggle("is-selected", checkbox.checked);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) discardSelection.add(index);
+        else discardSelection.delete(index);
+        label.classList.toggle("is-selected", checkbox.checked);
       });
-    }catch(e){say(e.message);}
+      label.append(checkbox);
+    }
+    const corner = document.createElement("span");
+    corner.className = "game-card-corner";
+    corner.textContent = cardRank(card.value);
+    const suit = document.createElement("span");
+    suit.className = "game-card-suit";
+    suit.textContent = card.suit;
+    label.append(corner, suit);
+    return label;
   }
-  $("game-create-blackjack").addEventListener("click",()=>createRoom("blackjack"));
-  $("game-create-poker").addEventListener("click",()=>createRoom("poker"));
-  $("game-join-code").addEventListener("click",()=>{const code=$("game-room-code").value.trim();if(code)joinRoom(code);});
-  $("game-start").addEventListener("click",()=>action("start"));
-  $("game-hit").addEventListener("click",()=>action("hit"));
-  $("game-stand").addEventListener("click",()=>action("stand"));
-  $("game-poker-draw").addEventListener("click",()=>action("draw",{discard:[...document.querySelectorAll(".poker-discard:checked")].map(x=>Number(x.value))}));
-  $("game-leave").addEventListener("click",leaveRoom);
-  $("game-copy-code").addEventListener("click",async()=>{if(!activeCode)return;try{await navigator.clipboard.writeText(activeCode);say("Invite code copied: "+activeCode);}catch{say("Room invite code: "+activeCode);}});
-  $("community-publish").addEventListener("click",publishGame);
-  $("community-refresh").addEventListener("click",refreshCommunity);
-  document.querySelectorAll('[data-secret-view="games-view"]').forEach(button=>button.addEventListener("click",()=>{
-    try{const user=$("msg-welcome").textContent.match(/@([a-z0-9_]+)/i);$("games-view").dataset.username=user?.[1]||"";}catch{}
-    refreshRooms();refreshCommunity();
-  }));
-  const observer=new MutationObserver(()=>{
-    if($("games-view").classList.contains("active")){refreshRooms();refreshCommunity();}
+
+  function makeCardBack() {
+    const back = document.createElement("span");
+    back.className = "game-card-back";
+    back.setAttribute("aria-label", "Hidden card");
+    return back;
+  }
+
+  function roomCard(room) {
+    const card = document.createElement("div");
+    card.className = "game-room-card";
+    const heading = document.createElement("strong");
+    heading.textContent = room.title + " · " + room.game.toUpperCase();
+    const meta = document.createElement("small");
+    meta.textContent = "Room " + room.code + " · " + room.players.length + "/6 seats · Waiting";
+    const join = document.createElement("button");
+    join.className = "secondary";
+    join.type = "button";
+    join.textContent = "Join table";
+    join.addEventListener("click", () => joinRoom(room.code));
+    card.append(heading, meta, join);
+    return card;
+  }
+
+  async function refreshRooms() {
+    if (refreshInFlight) return;
+    refreshInFlight = true;
+    try {
+      const data = await api("/api/games/rooms");
+      const list = $("game-room-list");
+      list.replaceChildren();
+      if (!data.rooms.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No open tables right now. Create one or join with an invite code.";
+        list.append(empty);
+      }
+      data.rooms.forEach(room => list.append(roomCard(room)));
+    } catch (error) {
+      say(error.message);
+    } finally {
+      refreshInFlight = false;
+    }
+  }
+
+  function showRoom(room) {
+    activeCode = room.code;
+    currentRoom = room;
+    discardSelection.clear();
+    $("game-room-code").value = activeCode;
+    $("game-active-room").hidden = false;
+    renderRoom(room);
+    say("At table " + activeCode + ". Invite friends with the code.");
+    clearInterval(roomTimer);
+    roomTimer = setInterval(loadRoom, 3000);
+    refreshRooms();
+  }
+
+  async function createRoom(game) {
+    try {
+      const title = $("game-room-title").value.trim();
+      const data = await api("/api/games/rooms", { method: "POST", body: json({ game, title }) });
+      $("game-room-title").value = "";
+      showRoom(data.room);
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  async function joinRoom(code) {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    if (!/^[A-F0-9]{8}$/.test(cleanCode)) return say("Enter the 8-character room code.");
+    try {
+      const data = await api("/api/games/rooms/" + encodeURIComponent(cleanCode) + "/join", {
+        method: "POST",
+        body: "{}"
+      });
+      showRoom(data.room);
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  async function loadRoom() {
+    if (!activeCode || roomInFlight || !$("games-view").classList.contains("active")) return;
+    roomInFlight = true;
+    try {
+      const data = await api("/api/games/rooms/" + encodeURIComponent(activeCode));
+      if (data.room.code !== activeCode) return;
+      currentRoom = data.room;
+      renderRoom(currentRoom);
+    } catch (error) {
+      say(error.message);
+      clearInterval(roomTimer);
+      roomTimer = null;
+    } finally {
+      roomInFlight = false;
+    }
+  }
+
+  function renderRoom(room) {
+    const panel = $("game-active-room");
+    panel.hidden = false;
+    const isPoker = room.game === "poker";
+    $("game-table").classList.toggle("poker-table", isPoker);
+    $("game-table").classList.toggle("blackjack-table", !isPoker);
+    $("game-room-heading").textContent = room.title + " · " + room.game.toUpperCase() + " · " + room.code;
+    $("game-pot").textContent = "Pot: " + (room.pot || 0) + " chips";
+    $("game-phase").textContent = String(room.phase || "waiting").replace(/-/g, " ").toUpperCase();
+
+    const dealerCards = $("game-dealer-cards");
+    dealerCards.replaceChildren();
+    (room.dealer || []).forEach(card => dealerCards.append(makeCard(card)));
+    if (room.game === "blackjack" && room.phase === "playing" && (room.dealer || []).length === 1) {
+      dealerCards.append(makeCardBack());
+    }
+
+    const players = $("game-player-list");
+    players.replaceChildren();
+    const me = username();
+    room.players.forEach(player => {
+      const seat = document.createElement("div");
+      seat.className = "game-player table-seat";
+      if (room.turn === player.username) seat.classList.add("is-turn");
+      if (player.username === me) seat.classList.add("is-you");
+
+      const name = document.createElement("span");
+      name.className = "game-seat-name";
+      name.textContent = "@" + player.username + (player.username === me ? " · YOU" : "");
+      const status = document.createElement("span");
+      status.className = "game-seat-meta";
+      status.textContent = player.status || "waiting";
+      const chips = document.createElement("span");
+      chips.className = "game-seat-chips";
+      chips.textContent = (Number(player.chips) || 0) + " chips";
+      seat.append(name, status, chips);
+
+      if (player.hand?.length) {
+        const cards = document.createElement("div");
+        cards.className = "game-cards";
+        player.hand.forEach((card, index) => {
+          const selectable = isPoker && room.phase === "draw" && player.username === me && room.turn === me;
+          cards.append(makeCard(card, { selectable, index }));
+        });
+        seat.append(cards);
+      } else if (isPoker && room.phase === "draw" && player.username !== me) {
+        const hidden = document.createElement("div");
+        hidden.className = "game-cards";
+        for (let i = 0; i < 5; i++) hidden.append(makeCardBack());
+        seat.append(hidden);
+      } else if (!isPoker && room.phase === "playing" && player.username !== me) {
+        const hidden = document.createElement("small");
+        hidden.className = "game-seat-meta";
+        hidden.textContent = "Cards hidden";
+        seat.append(hidden);
+      }
+
+      if (player.score !== null && player.score !== undefined) {
+        const score = document.createElement("span");
+        score.className = "game-seat-meta";
+        score.textContent = "Hand total: " + player.score;
+        seat.append(score);
+      }
+      players.append(seat);
+    });
+
+    $("game-status").textContent = room.winner || (
+      room.phase === "waiting"
+        ? "Waiting for players. The host can deal when at least two players are seated."
+        : "Phase: " + room.phase + (room.turn ? " · Turn: @" + room.turn : "")
+    );
+
+    const isHost = String(room.hostId) === String(currentRoom?.hostId) && String(room.hostId) !== "undefined";
+    const hostCanStart = isHost && room.phase === "waiting" && room.players.length >= 2;
+    $("game-start").hidden = !(isHost && room.phase === "waiting");
+    $("game-start").disabled = !hostCanStart;
+    $("game-start").textContent = "Deal cards";
+    $("game-blackjack-actions").hidden = isPoker || room.phase !== "playing";
+    $("game-poker-actions").hidden = !isPoker || room.phase !== "draw";
+    $("game-hit").disabled = room.turn !== me;
+    $("game-stand").disabled = room.turn !== me;
+    $("game-poker-draw").disabled = room.turn !== me;
+    $("game-poker-draw").textContent = "Draw " + discardSelection.size + " replacement" + (discardSelection.size === 1 ? "" : "s");
+  }
+
+  async function action(actionName, extra = {}) {
+    if (!activeCode) return;
+    try {
+      const data = await api("/api/games/rooms/" + encodeURIComponent(activeCode) + "/action", {
+        method: "POST",
+        body: json({ action: actionName, ...extra })
+      });
+      currentRoom = data.room;
+      discardSelection.clear();
+      renderRoom(currentRoom);
+      say("Game updated.");
+    } catch (error) {
+      say(error.message);
+      await loadRoom();
+    }
+  }
+
+  async function leaveRoom() {
+    if (!activeCode) return;
+    try {
+      await api("/api/games/rooms/" + encodeURIComponent(activeCode) + "/leave", {
+        method: "POST",
+        body: "{}"
+      });
+      activeCode = null;
+      currentRoom = null;
+      discardSelection.clear();
+      clearInterval(roomTimer);
+      roomTimer = null;
+      $("game-active-room").hidden = true;
+      say("You left the table.");
+      await refreshRooms();
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  async function publishGame() {
+    try {
+      const title = $("community-title").value.trim();
+      const html = $("code-input")?.value || "";
+      const data = await api("/api/community/games", {
+        method: "POST",
+        body: json({ title, description: "Community game made in OXIDE Code Lab", html })
+      });
+      $("community-title").value = "";
+      say("Published " + data.game.title + " to the community library.");
+      await refreshCommunity();
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  async function refreshCommunity() {
+    try {
+      const data = await api("/api/community/games");
+      const list = $("community-game-list");
+      list.replaceChildren();
+      if (!data.games.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No community games published yet.";
+        list.append(empty);
+      }
+      data.games.forEach(game => {
+        const row = document.createElement("div");
+        row.className = "game-room-card";
+        const title = document.createElement("strong");
+        title.textContent = game.title;
+        const author = document.createElement("small");
+        author.textContent = "by @" + game.author + " · " + game.description;
+        const play = document.createElement("button");
+        play.type = "button";
+        play.className = "secondary";
+        play.textContent = "Play";
+        play.addEventListener("click", async () => {
+          try {
+            const full = await api("/api/community/games/" + encodeURIComponent(game.id));
+            $("community-preview-title").textContent = full.game.title + " · by @" + full.game.author;
+            $("community-preview").srcdoc = full.game.html;
+            $("community-preview-wrap").hidden = false;
+          } catch (error) {
+            say(error.message);
+          }
+        });
+        row.append(title, author, play);
+        list.append(row);
+      });
+    } catch (error) {
+      say(error.message);
+    }
+  }
+
+  $("game-create-blackjack").addEventListener("click", () => createRoom("blackjack"));
+  $("game-create-poker").addEventListener("click", () => createRoom("poker"));
+  $("game-join-code").addEventListener("click", () => joinRoom($("game-room-code").value));
+  $("game-room-code").addEventListener("keydown", event => {
+    if (event.key === "Enter") joinRoom($("game-room-code").value);
   });
-  observer.observe($("games-view"),{attributes:true,attributeFilter:["class"]});
-  window.addEventListener("beforeunload",()=>clearInterval(roomTimer));
+  $("game-start").addEventListener("click", () => action("start"));
+  $("game-hit").addEventListener("click", () => action("hit"));
+  $("game-stand").addEventListener("click", () => action("stand"));
+  $("game-poker-draw").addEventListener("click", () => action("draw", { discard: [...discardSelection].sort((a,b) => a-b) }));
+  $("game-leave").addEventListener("click", leaveRoom);
+  $("game-copy-code").addEventListener("click", async () => {
+    if (!activeCode) return;
+    try {
+      await navigator.clipboard.writeText(activeCode);
+      say("Invite code copied: " + activeCode);
+    } catch {
+      say("Room invite code: " + activeCode);
+    }
+  });
+  $("community-publish").addEventListener("click", publishGame);
+  $("community-refresh").addEventListener("click", refreshCommunity);
+
+  function onGamesOpened() {
+    if (!$("games-view").classList.contains("active")) {
+      clearInterval(roomTimer);
+      roomTimer = null;
+      return;
+    }
+    refreshRooms();
+    refreshCommunity();
+    if (activeCode) {
+      loadRoom();
+      if (!roomTimer) roomTimer = setInterval(loadRoom, 3000);
+    }
+  }
+  document.querySelectorAll('[data-secret-view="games-view"]').forEach(button => {
+    button.addEventListener("click", () => {
+      $("games-view").dataset.username = username();
+      refreshRooms();
+      refreshCommunity();
+    });
+  });
+  const observer = new MutationObserver(onGamesOpened);
+  observer.observe($("games-view"), { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("beforeunload", () => clearInterval(roomTimer));
 })();
