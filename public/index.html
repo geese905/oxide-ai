@@ -79,6 +79,12 @@ body.compact .thread{padding:5px 7px}
 .msg-toolbar{padding:8px 2px;border-bottom:1px solid var(--line)}
 @media(max-width:650px){.msg-layout{grid-template-columns:1fr;grid-template-rows:minmax(130px,34%) minmax(0,1fr)}.msg-conversations{border-right:0;border-bottom:1px solid var(--line)}.secret-panel:has(#messaging-view.active){padding:10px}}
 
+
+.secret-panel:has(.secret-view.active){display:flex;flex-direction:column}
+.secret-view.active{flex:1;min-height:0;overflow:auto}
+.secret-view.active .secret-back{margin-bottom:12px;align-self:flex-start}
+.secret-grid button{min-height:74px;font-size:15px}
+.secret-view .msg-inline input{min-width:0;flex:1;padding:10px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px}
 </style>
 </head>
 <body>
@@ -135,25 +141,31 @@ body.compact .thread{padding:5px 7px}
       <button class="secondary" id="close-secret" type="button">Close</button>
     </div>
     <p style="color:var(--muted)">Extra tools built into OXIDE.</p>
-    <div class="secret-grid">
+    <div class="secret-grid" id="secret-home">
       <button type="button" data-secret-view="arcade-view">🎮 Arcade</button>
       <button type="button" data-secret-view="code-view">⌨ Code Lab</button>
-      <button type="button" data-secret-view="messaging-view">💬 Messaging</button>
-      <button type="button" data-secret-view="ai-view">✦ OXIDE AI</button>
+      <button type="button" data-secret-view="messaging-view">💬 Messages</button>
+      <button type="button" data-secret-view="youtube-view">▶ YouTube</button>
+      <button type="button" data-secret-view="tiktok-view">♪ TikTok</button>
+      <button type="button" data-secret-view="browser-view">🌐 Web Viewer</button>
+      <button type="button" data-secret-view="ai-view">✦ Coming Soon</button>
     </div>
     <section class="secret-view" id="arcade-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>Snake</h3>
       <p style="color:var(--muted)">Use the arrow keys. Press Start to play.</p>
       <canvas id="snake-canvas" width="320" height="320"></canvas>
       <button class="primary" id="snake-start" type="button" style="margin-top:10px">Start / Restart</button>
     </section>
     <section class="secret-view" id="code-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>HTML / JavaScript scratchpad</h3>
       <textarea id="code-input" spellcheck="false" placeholder="Write HTML here...">&lt;h1&gt;Hello from OXIDE!&lt;/h1&gt;</textarea>
       <button class="primary" id="run-code" type="button" style="margin-top:10px">Run HTML preview</button>
       <iframe id="code-preview" title="Code preview" sandbox="allow-scripts" style="width:100%;height:180px;background:white;border:1px solid var(--line);border-radius:8px;margin-top:10px"></iframe>
     </section>
     <section class="secret-view" id="messaging-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE Messaging</h3>
       <p style="color:var(--muted)">Private direct messages and group chats. Use a username, not your real name.</p>
       <div id="msg-setup" class="msg-auth">
@@ -191,9 +203,34 @@ body.compact .thread{padding:5px 7px}
       <p id="msg-feedback" class="msg-feedback" role="status"></p>
     </section>
     <section class="secret-view" id="ai-view">
-      <h3>OXIDE AI</h3>
-      <p style="color:var(--muted)">Uses your existing Groq-powered chat. Close this panel and ask your question in the main chat.</p>
-      <button class="primary" id="go-main-ai" type="button">Go to Ask OXIDE</button>
+      <button class="secondary secret-back" type="button">← Secret menu</button>
+      <div style="min-height:55vh;display:grid;place-items:center;text-align:center">
+        <div><div style="font-size:42px;color:var(--acid)">✦</div><h1>COMING SOON</h1><p style="color:var(--muted)">Something new is being built for OXIDE.</p></div>
+      </div>
+    </section>
+    <section class="secret-view" id="youtube-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
+      <h3>YouTube</h3>
+      <p style="color:var(--muted)">Paste a YouTube video or Shorts link to view its embed here. Access still depends on your network.</p>
+      <div class="msg-inline"><input id="youtube-url" placeholder="https://www.youtube.com/watch?v=..."><button class="primary" id="youtube-load" type="button">Load video</button></div>
+      <iframe id="youtube-frame" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
+      <p id="youtube-note" style="color:var(--muted);font-size:12px"></p>
+    </section>
+    <section class="secret-view" id="tiktok-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
+      <h3>TikTok</h3>
+      <p style="color:var(--muted)">Paste a TikTok video link to try its official embed. Access still depends on your network.</p>
+      <div class="msg-inline"><input id="tiktok-url" placeholder="https://www.tiktok.com/@user/video/..."><button class="primary" id="tiktok-load" type="button">Load video</button></div>
+      <iframe id="tiktok-frame" title="TikTok video" allow="fullscreen" style="width:100%;height:620px;max-height:70vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
+      <p id="tiktok-note" style="color:var(--muted);font-size:12px"></p>
+    </section>
+    <section class="secret-view" id="browser-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
+      <h3>OXIDE Web Viewer</h3>
+      <p style="color:var(--muted)">This is a normal embedded web viewer, not a proxy. Some websites block embedding, and school network restrictions still apply.</p>
+      <div class="msg-inline"><input id="browser-url" type="url" placeholder="https://example.com"><button class="primary" id="browser-load" type="button">Open</button></div>
+      <iframe id="browser-frame" title="Embedded web page" sandbox="allow-forms allow-scripts allow-same-origin allow-popups" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:white"></iframe>
+      <p id="browser-note" style="color:var(--muted);font-size:12px"></p>
     </section>
   </section>
 </div>
@@ -354,14 +391,53 @@ $("unlock-secret").addEventListener("click",()=>{
 $("secret-code").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock-secret").click();});
 $("close-secret").addEventListener("click",closeSecretPanel);
 $("secret-backdrop").addEventListener("click",e=>{if(e.target===$("secret-backdrop"))closeSecretPanel();});
-document.querySelectorAll("[data-secret-view]").forEach(btn=>btn.addEventListener("click",()=>{
+function showSecretHome(){
   document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
-  $(btn.dataset.secretView).classList.add("active");
-}));
+  $("secret-home").style.display="grid";
+}
+function showSecretPage(id){
+  $("secret-home").style.display="none";
+  document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
+  $(id).classList.add("active");
+}
+document.querySelectorAll("[data-secret-view]").forEach(btn=>btn.addEventListener("click",()=>showSecretPage(btn.dataset.secretView)));
+document.querySelectorAll(".secret-back").forEach(btn=>btn.addEventListener("click",showSecretHome));
+function safeHttpsUrl(value){
+  try{const url=new URL(value);return url.protocol==="https:"?url:null;}catch{return null;}
+}
+$("youtube-load").addEventListener("click",()=>{
+  const url=safeHttpsUrl($("youtube-url").value.trim());
+  if(!url || !["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname)){
+    $("youtube-note").textContent="Enter a valid YouTube HTTPS video link.";return;
+  }
+  let id="";
+  if(url.hostname==="youtu.be") id=url.pathname.slice(1).split("/")[0];
+  else if(url.pathname==="/watch") id=url.searchParams.get("v")||"";
+  else if(url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/embed/")) id=url.pathname.split("/")[2]||"";
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)){$("youtube-note").textContent="That link doesn't look like a standard YouTube video.";return;}
+  $("youtube-frame").src="https://www.youtube-nocookie.com/embed/"+id;
+  $("youtube-note").textContent="If the player is blocked, your network or YouTube settings may not allow it.";
+});
+$("tiktok-load").addEventListener("click",()=>{
+  const url=safeHttpsUrl($("tiktok-url").value.trim());
+  if(!url || !["tiktok.com","www.tiktok.com","m.tiktok.com"].includes(url.hostname)){
+    $("tiktok-note").textContent="Enter a valid TikTok HTTPS video link.";return;
+  }
+  const match=url.pathname.match(/\/video\/(\d+)/);
+  if(!match){$("tiktok-note").textContent="Use a TikTok video URL containing /video/ and its video ID.";return;}
+  $("tiktok-frame").src="https://www.tiktok.com/player/v1/"+match[1]+"?music_info=1&description=1";
+  $("tiktok-note").textContent="If the player is blocked, your network or TikTok settings may not allow it.";
+});
+$("browser-load").addEventListener("click",()=>{
+  const url=safeHttpsUrl($("browser-url").value.trim());
+  if(!url){$("browser-note").textContent="Enter a valid HTTPS address.";return;}
+  $("browser-frame").src=url.href;
+  $("browser-note").textContent="Some sites refuse to display inside another page. This viewer does not bypass filters.";
+});
 $("run-code").addEventListener("click",()=>{
   $("code-preview").srcdoc=$("code-input").value;
 });
-$("go-main-ai").addEventListener("click",()=>{closeSecretPanel();promptEl.focus();});
+
 let snakeTimer=null,snakeState=null;
 function drawSnake(){
   const c=$("snake-canvas"),ctx=c.getContext("2d"),cell=16;
