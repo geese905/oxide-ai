@@ -104,6 +104,18 @@ body.compact .thread{padding:5px 7px}
 #mp3-list button{overflow-wrap:anywhere;max-width:100%;text-align:left}
 #mp3-files{max-width:100%}
 @media(max-width:560px){#mp3-list{max-height:180px;overflow:auto}.secret-view canvas{max-width:100%}}
+
+.game-lobby{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.game-actions,.game-join{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.game-join input{flex:1;min-width:120px;padding:10px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:7px}
+.game-room-list,.game-player-list{display:grid;gap:8px}
+.game-room-card,.game-player{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;background:#08090c;border:1px solid var(--line);border-radius:8px}
+.game-room-card small,.game-player small{color:var(--muted);font-size:11px}
+.game-player{display:block}
+.game-cards{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.game-playing-card{display:inline-flex;align-items:center;gap:3px;padding:9px 12px;background:#f7f7f7;color:#111;border-radius:6px;font-weight:700}
+.game-playing-card input{accent-color:#087f9f}
+.game-dealer{font-weight:700;margin:10px 0}
 </style>
 </head>
 <body>
@@ -182,6 +194,7 @@ body.compact .thread{padding:5px 7px}
       <button type="button" data-secret-view="arcade-view">🎮 Arcade</button>
       <button type="button" data-secret-view="code-view">⌨ Code Lab</button>
       <button type="button" data-secret-view="messaging-view">💬 Messages</button>
+      <button type="button" data-secret-view="games-view">🕹 Multiplayer & Community</button>
       <button type="button" data-secret-view="youtube-view">▶ YouTube</button>
       <button type="button" data-secret-view="tiktok-view">♪ TikTok</button>
       <button type="button" data-secret-view="mp3-view">♫ MP3 Player</button>
@@ -246,6 +259,37 @@ body.compact .thread{padding:5px 7px}
         </div>
       </div>
       <p id="msg-feedback" class="msg-feedback" role="status"></p>
+    </section>
+    <section class="secret-view" id="games-view">
+      <button class="secondary secret-back" type="button">← Secret menu</button>
+      <h3>OXIDE Multiplayer Arcade</h3>
+      <p style="color:var(--muted)">Create a room, invite friends with its code, and play together. All tables use fake chips only.</p>
+      <div class="game-lobby">
+        <div class="field"><label for="game-room-title">Room name (optional)</label><input id="game-room-title" maxlength="60" placeholder="Friday game night"></div>
+        <div class="game-actions"><button class="primary" id="game-create-blackjack" type="button">＋ Create Blackjack</button><button class="secondary" id="game-create-poker" type="button">＋ Create Poker</button></div>
+        <div class="game-join"><input id="game-room-code" maxlength="8" placeholder="Room code"><button class="secondary" id="game-join-code" type="button">Join room</button></div>
+        <h4>My rooms</h4><div id="game-room-list" class="game-room-list"></div>
+      </div>
+      <section id="game-active-room" class="game-lobby" hidden>
+        <h3 id="game-room-heading">Game room</h3>
+        <div id="game-player-list" class="game-player-list"></div>
+        <div id="game-dealer" class="game-dealer"></div>
+        <p id="game-status" role="status"></p>
+        <button class="primary" id="game-start" type="button" hidden>Start game (host)</button>
+        <div id="game-blackjack-actions" class="game-actions" hidden><button class="primary" id="game-hit" type="button">Hit</button><button class="secondary" id="game-stand" type="button">Stand</button></div>
+        <div id="game-poker-actions" class="game-actions" hidden><p>Select the cards to discard, then draw replacements.</p><button class="primary" id="game-poker-draw" type="button">Draw selected cards</button></div>
+        <button class="secondary" id="game-leave" type="button" style="margin-top:10px">Leave room</button>
+      </section>
+      <h3>Community Game Engine</h3>
+      <p style="color:var(--muted)">Publish an HTML game from Code Lab so other OXIDE users can play it. Games run in a sandboxed preview.</p>
+      <div class="game-lobby">
+        <div class="field"><label for="community-title">Game title</label><input id="community-title" maxlength="50" placeholder="My first OXIDE game"></div>
+        <button class="primary" id="community-publish" type="button">Publish current Code Lab game</button>
+        <div class="game-actions"><h4>Community games</h4><button class="secondary" id="community-refresh" type="button">Refresh</button></div>
+        <div id="community-game-list" class="game-room-list"></div>
+        <div id="community-preview-wrap" hidden><h4 id="community-preview-title">Game preview</h4><iframe id="community-preview" title="Community game preview" sandbox="allow-scripts" style="width:100%;height:420px;background:white;border:1px solid var(--line);border-radius:9px"></iframe></div>
+      </div>
+      <p id="games-feedback" class="msg-feedback" role="status"></p>
     </section>
     <section class="secret-view" id="ai-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
@@ -746,5 +790,6 @@ if(typeof mediaPrefs.browserUrl==="string")$("browser-url").value=mediaPrefs.bro
 applyAppearance();renderAll();renderSavedGames();checkStatus();initAccount();
 </script>
 <script src="/messaging.js" defer></script>
+<script src="/multiplayer.js" defer></script>
 </body>
 </html>
