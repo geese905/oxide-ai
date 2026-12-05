@@ -213,7 +213,7 @@ export function attachMessaging(app) {
   app.get("/api/messaging/conversations", ...auth, async(req,res,next)=>{
     try{
       const found=await pool.query(`
-        SELECT c.id,c.kind,c.title,c.created_at,
+        SELECT c.id,c.kind,c.title,c.created_at,c.created_by,
           COALESCE(json_agg(DISTINCT u.username) FILTER(WHERE u.id IS NOT NULL),'[]'::json) AS members,
           (SELECT body FROM oxide_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message
         FROM oxide_conversations c
