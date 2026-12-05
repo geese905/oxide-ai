@@ -187,9 +187,9 @@ export function attachMessaging(app) {
     }catch(error){next(error);}
   });
   app.post("/api/messaging/friends/request", ...auth, async(req,res,next)=>{
-    const client=await pool.connect();
-    let transaction=false;
+    let client,transaction=false;
     try{
+      client=await pool.connect();
       const username=String(req.body?.username||"").trim().toLowerCase();
       if(!/^[a-z0-9_]{3,20}$/.test(username)||username===req.oxideUser.username)return res.status(400).json({error:"Enter another valid OXIDE username."});
       await client.query("BEGIN");transaction=true;
@@ -215,7 +215,7 @@ export function attachMessaging(app) {
       await client.query("COMMIT");transaction=false;
       res.status(201).json({ok:true,message:"Friend request sent."});
     }catch(error){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(error);}
-    finally{client.release();}
+    finally{if(client)client.release();}
   });
   app.post("/api/messaging/friends/:id/respond", ...auth, async(req,res,next)=>{
     try{
