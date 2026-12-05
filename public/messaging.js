@@ -113,7 +113,7 @@
         bubble.className = "msg-bubble" + (message.username === currentUser.username ? " mine" : "");
         const meta = document.createElement("small");
         const date = new Date(message.created_at);
-        meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : ["romanisgoat","beam"].includes(message.username) ? " · ADMIN" : "") + " · " + date.toLocaleString();
+        meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : ["gayroman","beam"].includes(message.username) ? " · ADMIN" : "") + " · " + date.toLocaleString();
         const content = document.createElement("div");
         content.textContent = message.body;
         bubble.append(meta, content);
@@ -151,7 +151,7 @@
       if(!data.friends.length){const empty=document.createElement("small");empty.textContent="No friends yet.";empty.style.color="var(--muted)";list.append(empty);return;}
       for(const friend of data.friends){
         const row=document.createElement("div");row.className="msg-friend-item";
-        const name=document.createElement("span");name.textContent="@"+friend.username+(friend.username==="geekbar_99_owner"?" · OWNER":["romanisgoat","beam"].includes(friend.username)?" · ADMIN":"");
+        const name=document.createElement("span");name.textContent="@"+friend.username+(friend.username==="geekbar_99_owner"?" · OWNER":["gayroman","beam"].includes(friend.username)?" · ADMIN":"");
         row.append(name);
         if(friend.status==="accepted"){
           const message=document.createElement("button");message.type="button";message.className="secondary";message.textContent="Message";
