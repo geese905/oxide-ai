@@ -67,7 +67,7 @@ function safeRoom(room, username) {
     hand:room.game_type==="blackjack" && state.phase==="playing" && p.username!==username ? [] : (room.game_type==="poker" && state.phase!=="showdown" && p.username!==username ? [] : p.hand||[]),
     score:room.game_type==="blackjack" && p.hand?.length ? bjValue(p.hand) : null
   }));
-  return {code:room.code,title:room.title,game:room.game_type,status:room.status,hostId:room.owner_id,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
+  return {code:room.code,title:room.title,game:room.game_type,status:room.status,hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
 async function loadRoom(code) {
   const r=await pool.query("SELECT * FROM oxide_game_rooms WHERE code=$1",[code.toUpperCase()]);
@@ -182,7 +182,7 @@ export function attachMultiplayer(app) {
         if(state.phase!=="waiting"||state.players.length<2)return res.status(409).json({error:"At least two players are needed to start."});
         const ante=10;
         if(state.players.some(p=>(Number(p.chips)||0)<ante))return res.status(409).json({error:"Every player needs at least 10 chips to start."});
-        state.deck=deck();state.winner=null;state.pot=state.players.length*ante;state.ante=ante;
+        state.deck=deck();state.winner=null;state.pot=room.game_type==="poker"?state.players.length*ante:0;state.ante=ante;
         state.players.forEach(p=>{p.chips-=ante;});
         if(room.game_type==="blackjack"){
           state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status="playing";});
@@ -220,8 +220,8 @@ export function attachMultiplayer(app) {
         else{
           const ranked=state.players.map(p=>({p,rank:pokerRank(p.hand)})).sort((a,b)=>compareRank(b.rank,a.rank));
           const best=ranked[0].rank,winners=ranked.filter(x=>compareRank(x.rank,best)===0);
-          const share=Math.floor(state.pot/winners.length);
-          winners.forEach(x=>x.p.chips+=share);
+          const share=Math.floor(state.pot/winners.length),remainder=state.pot%winners.length;
+          winners.forEach((x,i)=>x.p.chips+=share+(i<remainder?1:0));
           state.winner="Winner: "+winners.map(x=>x.p.username).join(", ");
           state.phase="showdown";state.turn=null;
         }
