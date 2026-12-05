@@ -85,6 +85,9 @@ body.compact .thread{padding:5px 7px}
 .secret-view.active .secret-back{margin-bottom:12px;align-self:flex-start}
 .secret-grid button{min-height:74px;font-size:15px}
 .secret-view .msg-inline input{min-width:0;flex:1;padding:10px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px}
+
+#account-open{padding:7px 11px;font-size:12px}
+#saved-games-list button{text-align:left;display:flex;justify-content:space-between;gap:8px}
 </style>
 </head>
 <body>
@@ -98,7 +101,7 @@ body.compact .thread{padding:5px 7px}
 <main class="main">
   <header class="topbar">
     <div class="top-left"><button class="mobile-toggle" id="mobile-toggle" aria-label="Open menu">☰</button><div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Checking Groq…</span></div></div>
-    <div class="status">OXIDE v3.1</div>
+    <div style="display:flex;align-items:center;gap:10px"><button class="secondary" id="account-open" type="button">Sign in</button><div class="status">OXIDE v3.1</div></div>
   </header>
   <section class="messages" id="messages"></section>
   <div class="composer-area">
@@ -134,6 +137,23 @@ body.compact .thread{padding:5px 7px}
     <div class="actions"><button class="secondary" id="reset-appearance" type="button">Reset appearance</button><button class="secondary" id="cancel-settings" type="button">Close</button><button class="primary" id="save-settings" type="button">Save settings</button></div>
   </section>
 </div>
+<div class="backdrop" id="account-modal">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <h2 id="account-title">OXIDE Account</h2>
+    <p>Sign in to sync your chats, settings, Code Lab projects, saved games and media links across devices.</p>
+    <div id="account-signed-out">
+      <div class="field"><label for="account-username">Username</label><input id="account-username" maxlength="20" autocomplete="username" placeholder="3–20 letters, numbers or underscores"></div>
+      <div class="field"><label for="account-password">Password (10+ characters)</label><input id="account-password" type="password" minlength="10" maxlength="200" autocomplete="current-password"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="account-login" type="button">Log in</button><button class="secondary" id="account-register" type="button">Create account</button></div>
+    </div>
+    <div id="account-signed-in" style="display:none">
+      <p id="account-welcome"></p>
+      <button class="secondary" id="account-logout" type="button">Sign out</button>
+    </div>
+    <p id="account-feedback" class="msg-feedback" role="status"></p>
+    <div class="actions"><button class="secondary" id="account-close" type="button">Close</button></div>
+  </section>
+</div>
 <div class="secret-backdrop" id="secret-backdrop">
   <section class="secret-panel" role="dialog" aria-modal="true" aria-labelledby="secret-title">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
@@ -157,12 +177,16 @@ body.compact .thread{padding:5px 7px}
       <p style="color:var(--muted)">Use the arrow keys. Press Start to play.</p>
       <canvas id="snake-canvas" width="320" height="320"></canvas>
       <button class="primary" id="snake-start" type="button" style="margin-top:10px">Start / Restart</button>
+      <h3 style="margin-top:22px">Saved Code Lab Games</h3>
+      <p style="color:var(--muted)">Save small HTML games from Code Lab and open them here later.</p>
+      <div class="msg-inline" style="justify-content:flex-start"><input id="saved-game-name" maxlength="40" placeholder="Game name"><button class="secondary" id="save-game" type="button">Save current code</button></div>
+      <div id="saved-games-list" style="display:flex;flex-direction:column;gap:7px;margin-top:10px"></div>
     </section>
     <section class="secret-view" id="code-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>HTML / JavaScript scratchpad</h3>
       <textarea id="code-input" spellcheck="false" placeholder="Write HTML here...">&lt;h1&gt;Hello from OXIDE!&lt;/h1&gt;</textarea>
-      <button class="primary" id="run-code" type="button" style="margin-top:10px">Run HTML preview</button>
+      <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px"><button class="primary" id="run-code" type="button">Run HTML preview</button><button class="secondary" id="save-code" type="button">Save Code Lab</button><span id="code-save-note" style="color:var(--muted);font-size:12px"></span></div>
       <iframe id="code-preview" title="Code preview" sandbox="allow-scripts" style="width:100%;height:180px;background:white;border:1px solid var(--line);border-radius:8px;margin-top:10px"></iframe>
     </section>
     <section class="secret-view" id="messaging-view">
@@ -259,9 +283,104 @@ let activeId = threads[0]?.id || null;
 let busy = false;
 
 const $ = id => document.getElementById(id);
+let oxideAccount=null,cloudSaveTimer=null,savedGames=safeRead("oxide_saved_games_v1",[]);
+if(!Array.isArray(savedGames))savedGames=[];
+const mediaPrefs=safeRead("oxide_media_v1",{});
+function accountMessage(message){$("account-feedback").textContent=message||"";}
+function accountData(){
+  return {threads,prefs,appearance,media:{
+    youtubeUrl:$("youtube-url").value,
+    tiktokUrls:$("tiktok-url").value,
+    browserUrl:$("browser-url").value,
+    codeInput:$("code-input").value,
+    savedGames
+  }};
+}
+function scheduleCloudSave(){
+  if(!oxideAccount)return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer=setTimeout(async()=>{
+    try{
+      const response=await fetch("/api/account/data",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:accountData()})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Cloud save failed.");
+      $("account-open").textContent="☁ "+oxideAccount.username;
+    }catch(error){accountMessage("Cloud save issue: "+error.message);}
+  },900);
+}
+async function saveAccountDataNow(){
+  if(!oxideAccount)return;
+  const response=await fetch("/api/account/data",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:accountData()})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Could not save account data.");
+}
+function applyCloudData(data){
+  if(!data||typeof data!=="object")return false;
+  if(Array.isArray(data.threads))threads=data.threads;
+  if(data.prefs&&typeof data.prefs==="object")prefs={...defaultPrefs,...data.prefs};
+  if(data.appearance&&typeof data.appearance==="object")appearance={...defaultAppearance,...data.appearance};
+  const media=data.media||{};
+  if(typeof media.codeInput==="string")$("code-input").value=media.codeInput;
+  if(typeof media.youtubeUrl==="string")$("youtube-url").value=media.youtubeUrl;
+  if(typeof media.tiktokUrls==="string")$("tiktok-url").value=media.tiktokUrls;
+  if(typeof media.browserUrl==="string")$("browser-url").value=media.browserUrl;
+  if(Array.isArray(media.savedGames))savedGames=media.savedGames.filter(x=>x&&typeof x.name==="string"&&typeof x.code==="string").slice(0,40);
+  activeId=threads[0]?.id||null;
+  localStorage.setItem("oxide_saved_games_v1",JSON.stringify(savedGames));
+  localStorage.setItem("oxide_media_v1",JSON.stringify(media));
+  persist();applyAppearance();fillAppearanceControls();renderAll();renderSavedGames();
+  return true;
+}
+async function loadAccountData(){
+  const response=await fetch("/api/account/data",{credentials:"same-origin"});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Could not load saved account data.");
+  if(result.data)applyCloudData(result.data);
+  else await saveAccountDataNow();
+}
+function setAccount(user){
+  oxideAccount=user||null;
+  $("account-signed-out").style.display=oxideAccount?"none":"block";
+  $("account-signed-in").style.display=oxideAccount?"block":"none";
+  $("account-welcome").textContent=oxideAccount?"Signed in as @"+oxideAccount.username+" · Cloud sync is on.":"";
+  $("account-open").textContent=oxideAccount?"☁ "+oxideAccount.username:"Sign in";
+}
+async function accountAuth(mode){
+  accountMessage("");
+  const username=$("account-username").value.trim(),password=$("account-password").value;
+  try{
+    const response=await fetch("/api/messaging/"+mode,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Sign in failed.");
+    $("account-password").value="";
+    setAccount(result.user);
+    await loadAccountData();
+    accountMessage("Signed in. Your OXIDE data is syncing to this account.");
+  }catch(error){accountMessage(error.message);}
+}
+async function initAccount(){
+  try{
+    const response=await fetch("/api/messaging/me",{credentials:"same-origin"});
+    if(!response.ok)return;
+    const result=await response.json();
+    setAccount(result.user);
+    await loadAccountData();
+  }catch(error){accountMessage("Account sync unavailable: "+error.message);}
+}
+$("account-open").addEventListener("click",()=>$("account-modal").classList.add("open"));
+$("account-close").addEventListener("click",()=>$("account-modal").classList.remove("open"));
+$("account-modal").addEventListener("click",e=>{if(e.target===$("account-modal"))$("account-modal").classList.remove("open");});
+$("account-login").addEventListener("click",()=>accountAuth("login"));
+$("account-register").addEventListener("click",()=>accountAuth("register"));
+$("account-password").addEventListener("keydown",e=>{if(e.key==="Enter")accountAuth("login");});
+$("account-logout").addEventListener("click",async()=>{
+  try{await saveAccountDataNow();await fetch("/api/messaging/logout",{method:"POST",credentials:"same-origin"});setAccount(null);accountMessage("Signed out. This device's local copy remains here.");}
+  catch(error){accountMessage(error.message);}
+});
+
 const messagesEl = $("messages"), threadsEl = $("threads"), promptEl = $("prompt");
 function safeRead(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
-function persist() { localStorage.setItem(THREADS_KEY, JSON.stringify(threads)); localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); localStorage.setItem("oxide_appearance_v1", JSON.stringify(appearance)); }
+function persist() { localStorage.setItem(THREADS_KEY, JSON.stringify(threads)); localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); localStorage.setItem("oxide_appearance_v1", JSON.stringify(appearance)); if(typeof scheduleCloudSave==="function")scheduleCloudSave(); }
 function applyAppearance() {
   const root=document.documentElement;
   root.style.setProperty("--bg",appearance.bg);
@@ -486,6 +605,34 @@ $("browser-load").addEventListener("click",()=>{
 $("run-code").addEventListener("click",()=>{
   $("code-preview").srcdoc=$("code-input").value;
 });
+function renderSavedGames(){
+  const list=$("saved-games-list");if(!list)return;list.replaceChildren();
+  if(!savedGames.length){const p=document.createElement("p");p.textContent="No saved games yet.";p.style.color="var(--muted)";list.append(p);return;}
+  savedGames.forEach((game,index)=>{
+    const row=document.createElement("div");row.style.display="flex";row.style.gap="7px";
+    const open=document.createElement("button");open.type="button";open.className="secondary";open.textContent="▶ "+game.name;open.style.flex="1";open.addEventListener("click",()=>{$("code-input").value=game.code;$("code-preview").srcdoc=game.code;showSecretPage("code-view");});
+    const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Delete";del.addEventListener("click",()=>{savedGames.splice(index,1);localStorage.setItem("oxide_saved_games_v1",JSON.stringify(savedGames));renderSavedGames();persist();});
+    row.append(open,del);list.append(row);
+  });
+}
+$("save-code").addEventListener("click",()=>{
+  localStorage.setItem("oxide_code_lab_v1",$("code-input").value);
+  $("code-save-note").textContent="Code saved on this device"+(oxideAccount?" and syncing to your account.":". Sign in to sync it.");
+  scheduleCloudSave();
+});
+$("save-game").addEventListener("click",()=>{
+  const name=$("saved-game-name").value.trim();
+  if(!name){alert("Give your game a name first.");return;}
+  const code=$("code-input").value;
+  if(!code.trim()){alert("Add some HTML or JavaScript first.");return;}
+  const existing=savedGames.findIndex(game=>game.name.toLowerCase()===name.toLowerCase());
+  const item={name,code,updatedAt:new Date().toISOString()};
+  if(existing>=0)savedGames[existing]=item;else savedGames.unshift(item);
+  savedGames=savedGames.slice(0,40);
+  localStorage.setItem("oxide_saved_games_v1",JSON.stringify(savedGames));
+  $("saved-game-name").value="";renderSavedGames();scheduleCloudSave();
+});
+
 
 let snakeTimer=null,snakeState=null;
 function drawSnake(){
@@ -516,7 +663,7 @@ document.addEventListener("keydown",e=>{
   if(d){e.preventDefault();if(d.x!==-snakeState.dir.x||d.y!==-snakeState.dir.y)snakeState.dir=d;}
 });
 
-applyAppearance();renderAll();checkStatus();
+applyAppearance();renderAll();renderSavedGames();checkStatus();initAccount();
 </script>
 <script src="/messaging.js" defer></script>
 </body>
