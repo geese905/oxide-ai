@@ -151,7 +151,9 @@ export function attachMultiplayer(app) {
   });
   app.post("/api/games/rooms/:code/action", ...auth, async(req,res,next)=>{
     const client=await pool.connect();
+    let transaction=false;
     try{
+      await client.query("BEGIN");transaction=true;
       const found=await client.query("SELECT * FROM oxide_game_rooms WHERE code=$1 FOR UPDATE",[req.params.code.toUpperCase()]);
       if(!found.rowCount)return res.status(404).json({error:"Room not found."});
       const room=found.rows[0];
@@ -206,10 +208,11 @@ export function attachMultiplayer(app) {
         }
       }
       await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='active',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+      await client.query("COMMIT");transaction=false;
       const updated={...room,state,status:"active"};
       res.json({room:safeRoom(updated,req.gameUser.username)});
-    }catch(e){next(e);}
-    finally{client.release();}
+    }catch(e){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(e);}
+    finally{if(transaction)await client.query("ROLLBACK").catch(()=>{});client.release();}
   });
   app.post("/api/games/rooms/:code/leave", ...auth, async(req,res,next)=>{
     try{
