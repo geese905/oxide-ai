@@ -97,6 +97,18 @@ async function initialize() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_audio_tracks (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      filename VARCHAR(180) NOT NULL,
+      mime_type VARCHAR(100) NOT NULL DEFAULT 'audio/mpeg',
+      file_data BYTEA NOT NULL,
+      file_size BIGINT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS oxide_audio_tracks_user_idx ON oxide_audio_tracks(user_id,created_at DESC);
+  `);
   console.log("OXIDE messaging database is ready.");
 }
 const ready = initialize().catch(error => {
@@ -160,6 +172,43 @@ export function attachMessaging(app) {
         ON CONFLICT(user_id) DO UPDATE SET data=EXCLUDED.data,updated_at=NOW()
       `,[req.oxideUser.id,encoded]);
       res.json({ok:true,updatedAt:new Date().toISOString()});
+    }catch(error){next(error);}
+  });
+
+  // Private cloud audio library. Files are scoped to the signed-in account.
+  app.get("/api/account/audio", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query("SELECT id,filename,mime_type,file_size,created_at FROM oxide_audio_tracks WHERE user_id=$1 ORDER BY created_at DESC LIMIT 500",[req.oxideUser.id]);
+      res.json({tracks:found.rows});
+    }catch(error){next(error);}
+  });
+  app.post("/api/account/audio", ...auth, express.raw({type:()=>true,limit:"15mb"}), async(req,res,next)=>{
+    try{
+      if(!Buffer.isBuffer(req.body)||!req.body.length)return res.status(400).json({error:"Choose an audio file to upload."});
+      const mime=String(req.headers["x-audio-type"]||"audio/mpeg").slice(0,100);
+      if(!mime.startsWith("audio/")&&!/\.mp3$/i.test(String(req.headers["x-file-name"]||"")))return res.status(415).json({error:"Only audio files are supported."});
+      const filename=decodeURIComponent(String(req.headers["x-file-name"]||"song.mp3")).replace(/[\\/\\r\\n\\0]/g,"_").slice(0,180)||"song.mp3";
+      const usage=await pool.query("SELECT COALESCE(SUM(file_size),0)::bigint AS bytes FROM oxide_audio_tracks WHERE user_id=$1",[req.oxideUser.id]);
+      if(Number(usage.rows[0].bytes)+req.body.length>100*1024*1024)return res.status(413).json({error:"Your cloud music storage limit is 100 MB per account."});
+      const made=await pool.query("INSERT INTO oxide_audio_tracks(user_id,filename,mime_type,file_data,file_size) VALUES($1,$2,$3,$4,$5) RETURNING id,filename,mime_type,file_size,created_at",[req.oxideUser.id,filename,mime,req.body,req.body.length]);
+      res.status(201).json({track:made.rows[0]});
+    }catch(error){next(error);}
+  });
+  app.get("/api/account/audio/:id", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query("SELECT filename,mime_type,file_data FROM oxide_audio_tracks WHERE id=$1 AND user_id=$2",[req.params.id,req.oxideUser.id]);
+      if(!found.rowCount)return res.status(404).json({error:"Song not found in your cloud library."});
+      res.setHeader("Content-Type",found.rows[0].mime_type||"audio/mpeg");
+      res.setHeader("Content-Disposition",`inline; filename*=UTF-8''${encodeURIComponent(found.rows[0].filename)}`);
+      res.setHeader("Cache-Control","private, no-store");
+      res.send(found.rows[0].file_data);
+    }catch(error){next(error);}
+  });
+  app.delete("/api/account/audio/:id", ...auth, async(req,res,next)=>{
+    try{
+      const removed=await pool.query("DELETE FROM oxide_audio_tracks WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.oxideUser.id]);
+      if(!removed.rowCount)return res.status(404).json({error:"Song not found in your cloud library."});
+      res.json({ok:true});
     }catch(error){next(error);}
   });
 
