@@ -2,7 +2,7 @@ import express from "express";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { attachMessaging } from "./messaging-server.js";
+
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Load .env relative to this project, not whichever folder PowerShell happens to be in.
@@ -10,6 +10,8 @@ const envResult = dotenv.config({ path: path.join(__dirname, ".env") });
 if (envResult.error && envResult.error.code !== "ENOENT") {
   console.error("Could not read the .env file:", envResult.error.message);
 }
+
+const { attachMessaging } = await import("./messaging-server.js");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
