@@ -624,8 +624,10 @@ $("save-settings").addEventListener("click",()=>{
 });
 
 function openSecretPanel(){
-  $("secret-backdrop").classList.add("open");
+  // Always reset to the secret-menu home when reopening after closing a sub-page.
   document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
+  $("secret-home").style.display="grid";
+  $("secret-backdrop").classList.add("open");
 }
 function closeSecretPanel(){$("secret-backdrop").classList.remove("open");}
 const SECRET_UNLOCK_KEY="oxide_secret_unlocked_v1";
