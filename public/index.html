@@ -649,6 +649,22 @@ $("save-code").addEventListener("click",()=>{
 });
 const localCodeLab=localStorage.getItem("oxide_code_lab_v1");
 if(localCodeLab && !$("code-input").value.trim())$("code-input").value=localCodeLab;
+// Keep the Code Lab draft locally as it changes; signed-in accounts sync it to the cloud.
+let codeDraftTimer=null;
+$("code-input").addEventListener("input",()=>{
+  clearTimeout(codeDraftTimer);
+  codeDraftTimer=setTimeout(()=>{
+    localStorage.setItem("oxide_code_lab_v1",$("code-input").value);
+    scheduleCloudSave();
+    $("code-save-note").textContent="Draft autosaved"+(oxideAccount?" · cloud syncing":" · this device");
+  },500);
+});
+["youtube-url","tiktok-url","browser-url"].forEach(id=>{
+  $(id).addEventListener("input",()=>{
+    localStorage.setItem("oxide_media_v1",JSON.stringify({youtubeUrl:$("youtube-url").value,tiktokUrls:$("tiktok-url").value,browserUrl:$("browser-url").value}));
+    scheduleCloudSave();
+  });
+});
 $("save-game").addEventListener("click",()=>{
   const name=$("saved-game-name").value.trim();
   if(!name){alert("Give your game a name first.");return;}
