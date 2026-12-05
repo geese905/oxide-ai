@@ -344,7 +344,7 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
           </div>
           <div class="msg-room">
             <div class="msg-room-heading"><div id="msg-room-title" class="msg-room-title">Choose a chat</div><button class="secondary" id="msg-rename-group" type="button" hidden>Rename group</button>
-              <div class="msg-inline" style="gap:6px;margin-top:6px"><input id="msg-add-group-users" placeholder="Usernames to add, comma-separated" aria-label="Usernames to add to group"><button class="secondary" id="msg-add-group-members" type="button" hidden>Add people</button></div></div>
+              <div id="msg-add-group-controls" class="msg-inline" style="gap:6px;margin-top:6px" hidden><input id="msg-add-group-users" placeholder="Usernames to add, comma-separated" aria-label="Usernames to add to group"><button class="secondary" id="msg-add-group-members" type="button" hidden>Add people</button></div></div>
             <div id="msg-history" class="msg-history"><span style="color:var(--muted)">Your conversations will appear here.</span></div>
             <form id="msg-send-form" class="msg-send"><input id="msg-body" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><button class="primary" type="submit" disabled id="msg-send">Send</button></form>
           </div>
