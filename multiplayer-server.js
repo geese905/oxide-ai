@@ -67,7 +67,7 @@ function safeRoom(room, username) {
     hand:room.game_type==="blackjack" && state.phase==="playing" && p.username!==username ? [] : (room.game_type==="poker" && state.phase!=="showdown" && p.username!==username ? [] : p.hand||[]),
     score:room.game_type==="blackjack" && p.hand?.length ? bjValue(p.hand) : null
   }));
-  return {code:room.code,title:room.title,game:room.game_type,status:room.status,hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
+  return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
 async function loadRoom(code) {
   const r=await pool.query("SELECT * FROM oxide_game_rooms WHERE code=$1",[code.toUpperCase()]);
@@ -87,7 +87,8 @@ export function attachMultiplayer(app) {
       CREATE TABLE IF NOT EXISTS oxide_game_rooms(
         id BIGSERIAL PRIMARY KEY, code VARCHAR(8) UNIQUE NOT NULL,
         title VARCHAR(60) NOT NULL, game_type TEXT NOT NULL CHECK(game_type IN ('blackjack','poker')),
-        owner_id BIGINT NOT NULL REFERENCES oxide_users(id), status TEXT NOT NULL DEFAULT 'waiting',
+        owner_id BIGINT NOT NULL REFERENCES oxide_users(id), password_salt TEXT, password_hash TEXT,
+        status TEXT NOT NULL DEFAULT 'waiting',
         state JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
@@ -96,6 +97,8 @@ export function attachMultiplayer(app) {
         user_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
         joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(room_id,user_id)
       );
+      ALTER TABLE oxide_game_rooms ADD COLUMN IF NOT EXISTS password_salt TEXT;
+      ALTER TABLE oxide_game_rooms ADD COLUMN IF NOT EXISTS password_hash TEXT;
       CREATE INDEX IF NOT EXISTS oxide_game_rooms_updated_idx ON oxide_game_rooms(updated_at DESC);
       CREATE TABLE IF NOT EXISTS oxide_community_games(
         id BIGSERIAL PRIMARY KEY, author_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
@@ -119,11 +122,15 @@ export function attachMultiplayer(app) {
       const game=req.body?.game==="poker"?"poker":"blackjack";
       const title=String(req.body?.title|| (game==="poker"?"Poker table":"Blackjack table")).trim().slice(0,60);
       const code=crypto.randomBytes(4).toString("hex").toUpperCase();
+      const roomPassword=String(req.body?.password||"");
+      if(roomPassword.length>100)return res.status(400).json({error:"Table password must be 100 characters or fewer."});
+      const passwordSalt=roomPassword?crypto.randomBytes(16).toString("hex"):null;
+      const passwordHash=roomPassword?crypto.scryptSync(roomPassword,passwordSalt,64).toString("hex"):null;
       const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"ready"}],dealer:[],deck:[],pot:0,ante:10,turn:null,winner:null};
       const client=await pool.connect();
       try{
         await client.query("BEGIN");
-        const made=await client.query("INSERT INTO oxide_game_rooms(code,title,game_type,owner_id,state) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING *",[code,title,game,req.gameUser.id,JSON.stringify(state)]);
+        const made=await client.query("INSERT INTO oxide_game_rooms(code,title,game_type,owner_id,password_salt,password_hash,state) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING *",[code,title,game,req.gameUser.id,passwordSalt,passwordHash,JSON.stringify(state)]);
         await client.query("INSERT INTO oxide_game_players(room_id,user_id) VALUES($1,$2)",[made.rows[0].id,req.gameUser.id]);
         await client.query("COMMIT");
         res.status(201).json({room:safeRoom(made.rows[0],req.gameUser.username)});
@@ -140,6 +147,15 @@ export function attachMultiplayer(app) {
         const found=await client.query("SELECT * FROM oxide_game_rooms WHERE code=$1 FOR UPDATE",[String(req.params.code||"").toUpperCase()]);
         if(!found.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Room not found or closed."});}
         const room=found.rows[0];
+        if(room.password_hash){
+          const supplied=String(req.body?.password||"");
+          const actual=crypto.scryptSync(supplied,room.password_salt,64);
+          const expected=Buffer.from(room.password_hash,"hex");
+          if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected)){
+            await client.query("ROLLBACK");
+            return res.status(403).json({error:"Incorrect table password."});
+          }
+        }
         if(room.status==="closed"){await client.query("ROLLBACK");return res.status(404).json({error:"Room not found or closed."});}
         const already=await client.query("SELECT 1 FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
         let state=room.state||{players:[],phase:"waiting"};
