@@ -23,7 +23,7 @@
     try{
       const data=await api("/api/games/rooms");
       const list=$("game-room-list");list.replaceChildren();
-      if(!data.rooms.length){const p=document.createElement("p");p.textContent="No active rooms yet. Create one or join with a code.";list.append(p);}
+      if(!data.rooms.length){const p=document.createElement("p");p.textContent="No waiting rooms yet. Create one or join with a code.";list.append(p);}
       data.rooms.forEach(room=>list.append(roomCard(room)));
     }catch(e){say(e.message);}
   }
@@ -141,4 +141,5 @@
     if($("games-view").classList.contains("active")){refreshRooms();refreshCommunity();}
   });
   observer.observe($("games-view"),{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("beforeunload",()=>clearInterval(roomTimer));
 })();
