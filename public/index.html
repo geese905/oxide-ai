@@ -284,7 +284,7 @@ body.phone-mode .network-indicators{gap:7px}
       <button type="button" data-secret-view="messaging-view">💬 Messages</button>
       <button type="button" data-secret-view="games-view">🕹 Multiplayer & Community</button>
       <button type="button" data-secret-view="youtube-view">▶ YouTube</button>
-      <button type="button" data-secret-view="tiktok-view">♪ TikTok</button>
+      <button type="button" data-secret-view="coming-soon-view">✦ Coming Soon</button>
       <button type="button" data-secret-view="mp3-view">♫ MP3 Player</button>
       <button type="button" data-secret-view="browser-view">🌐 Web Viewer</button>
       <button type="button" data-secret-view="noguardian-view">🧩 NoGuardian Projects</button>
@@ -421,23 +421,24 @@ body.phone-mode .network-indicators{gap:7px}
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>YouTube</h3>
       <p style="color:var(--muted)">Use the shared OXIDE YouTube player for videos, Shorts, and playlists. Playback stays inside this page. If your browser already has a YouTube session and allows embedded cookies, the player may use that same account.</p>
-      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video, Shorts, or playlist URL"><button class="primary" id="youtube-load" type="button">Play inside OXIDE</button></div>
+      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video, Shorts, or playlist URL"><button class="primary" id="youtube-load" type="button">Play inside OXIDE</button><button class="secondary" id="youtube-save" type="button">Save link</button></div>
+      <div class="game-lobby"><strong>Saved videos & playlists</strong><div id="youtube-saved-list" class="game-room-list" style="margin-top:8px"></div></div>
       <iframe id="youtube-frame" title="Shared YouTube player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
       <p id="youtube-note" role="status" style="color:var(--muted);font-size:12px">Your Google password is never requested or stored by OXIDE. Google sign-in cannot be safely embedded as a normal webpage inside this player.</p>
     </section>
-    <section class="secret-view" id="tiktok-view">
+    <section class="secret-view" id="coming-soon-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
-      <h3>TikTok</h3>
-      <p style="color:var(--muted)">Paste one TikTok video link per line to make a queue. TikTok doesn't provide a reliable official playlist player, so use Next / Previous to move through your list.</p>
-      <textarea id="tiktok-url" rows="4" placeholder="Paste TikTok video URLs, one per line" style="width:100%;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px"></textarea>
-      <div class="msg-inline" style="justify-content:flex-start;margin-top:8px"><button class="primary" id="tiktok-load" type="button">Load list</button><button class="secondary" id="tiktok-prev" type="button">Previous</button><button class="secondary" id="tiktok-next" type="button">Next</button><span id="tiktok-count" style="color:var(--muted)">0 / 0</span></div>
-      <iframe id="tiktok-frame" title="TikTok video" allow="fullscreen" style="width:100%;height:620px;max-height:70vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
-      <p id="tiktok-note" style="color:var(--muted);font-size:12px"></p>
+      <h3>✦ Coming Soon</h3>
+      <div class="game-lobby" style="text-align:center;padding:36px 18px">
+        <div style="font-size:42px;color:var(--acid)">✦</div>
+        <h2 style="margin:8px 0">Something new is on the way.</h2>
+        <p style="color:var(--muted)">This OXIDE feature is still being built. Check back after a future update.</p>
+      </div>
     </section>
     <section class="secret-view" id="mp3-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE MP3 Player</h3>
-      <p style="color:var(--muted)">Choose MP3 or other audio files from your device. Files play locally in this browser and are not uploaded.</p>
+      <p style="color:var(--muted)">Upload your songs to your private OXIDE cloud music library. Songs are tied to your signed-in account and available when you sign in on another device. Maximum 15 MB per file and 100 MB total per account.</p>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
       <div id="mp3-list" style="display:flex;flex-direction:column;gap:6px;margin:12px 0"></div>
       <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap">
@@ -446,14 +447,15 @@ body.phone-mode .network-indicators{gap:7px}
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px"><input id="mp3-repeat" type="checkbox"> Repeat playlist</label>
       </div>
       <audio id="mp3-audio" controls style="width:100%;margin-top:10px"></audio>
-      <p id="mp3-note" style="color:var(--muted);font-size:12px">Select files to build your local playlist. Audio files stay on this device.</p>
+      <div class="game-lobby"><strong>Your cloud songs</strong><div id="mp3-cloud-list" class="game-room-list" style="margin-top:8px"></div></div>
+      <p id="mp3-note" role="status" style="color:var(--muted);font-size:12px">Sign in, then choose audio files to upload them to your cloud library.</p>
     </section>
     <section class="secret-view" id="browser-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE Web Viewer</h3>
       <p style="color:var(--muted)">OXIDE Browser opens pages in a normal browser tab using your browser's existing sign-in sessions. A website cannot contain a full independent browser engine, and this does not bypass network restrictions.</p>
       <div class="msg-inline"><input id="browser-url" type="url" placeholder="https://example.com"><button class="primary" id="browser-load" type="button">Open in browser</button></div>
-      <div class="game-lobby"><strong>Quick links</strong><div class="game-actions"><button class="secondary" type="button" data-browser-url="https://www.google.com">Google</button><button class="secondary" type="button" data-browser-url="https://www.youtube.com">YouTube</button><button class="secondary" type="button" data-browser-url="https://www.tiktok.com">TikTok</button></div></div>
+      <div class="game-lobby"><strong>Quick links</strong><div class="game-actions"><button class="secondary" type="button" data-browser-url="https://www.google.com">Google</button><button class="secondary" type="button" data-browser-url="https://www.youtube.com">YouTube</button></div></div>
       <p id="browser-note" style="color:var(--muted);font-size:12px">Pages open using the same browser profile as OXIDE. Sign in on the official site if needed.</p>
     </section>
   </section>
@@ -479,10 +481,11 @@ function accountMessage(message){$("account-feedback").textContent=message||"";}
 function accountData(){
   return {threads,prefs,appearance,media:{
     youtubeUrl:$("youtube-url").value,
-    tiktokUrls:$("tiktok-url").value,
+    savedYoutubeLinks,
     browserUrl:$("browser-url").value,
     codeInput:$("code-input").value,
-    savedGames
+    savedGames,
+    savedYoutubeLinks
   }};
 }
 function scheduleCloudSave(){
@@ -511,8 +514,10 @@ function applyCloudData(data){
   const media=data.media||{};
   if(typeof media.codeInput==="string")$("code-input").value=media.codeInput;
   if(typeof media.youtubeUrl==="string")$("youtube-url").value=media.youtubeUrl;
-  if(typeof media.tiktokUrls==="string")$("tiktok-url").value=media.tiktokUrls;
+  if(Array.isArray(media.savedYoutubeLinks))savedYoutubeLinks=media.savedYoutubeLinks.filter(x=>x&&typeof x.url==="string").slice(0,100);
   if(typeof media.browserUrl==="string")$("browser-url").value=media.browserUrl;
+  localStorage.setItem("oxide_youtube_links_v1",JSON.stringify(savedYoutubeLinks));
+  renderYoutubeSaved();
   if(Array.isArray(media.savedGames))savedGames=media.savedGames.filter(x=>x&&typeof x.name==="string"&&typeof x.code==="string").slice(0,40);
   activeId=threads[0]?.id||null;
   localStorage.setItem("oxide_saved_games_v1",JSON.stringify(savedGames));
@@ -774,48 +779,108 @@ document.querySelectorAll(".secret-back").forEach(btn=>btn.addEventListener("cli
 function safeHttpsUrl(value){
   try{const url=new URL(value);return url.protocol==="https:"?url:null;}catch{return null;}
 }
-$("youtube-load").addEventListener("click",()=>{
-  const url=safeHttpsUrl($("youtube-url").value.trim());
-  if(!url || !["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname)){
-    $("youtube-note").textContent="Enter a valid YouTube HTTPS video or playlist link.";return;
-  }
+let savedYoutubeLinks=[];
+function youtubeEmbed(value){
+  const url=safeHttpsUrl(value);
+  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname))return null;
   const list=url.searchParams.get("list");
   let id="";
-  if(url.hostname==="youtu.be") id=url.pathname.slice(1).split("/")[0];
-  else if(url.pathname==="/watch") id=url.searchParams.get("v")||"";
-  else if(url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/embed/")) id=url.pathname.split("/")[2]||"";
-  if(list && /^[A-Za-z0-9_-]+$/.test(list)){
-    const base=id && /^[A-Za-z0-9_-]{11}$/.test(id) ? "https://www.youtube.com/embed/"+id : "https://www.youtube.com/embed/videoseries";
-    $("youtube-frame").src=base+"?list="+encodeURIComponent(list);
-    $("youtube-note").textContent="Playlist loaded. YouTube controls let you browse the playlist. If playback is blocked, check network access.";
-    return;
+  if(url.hostname==="youtu.be")id=url.pathname.slice(1).split("/")[0];
+  else if(url.pathname==="/watch")id=url.searchParams.get("v")||"";
+  else if(url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/embed/"))id=url.pathname.split("/")[2]||"";
+  if(list&&/^[A-Za-z0-9_-]+$/.test(list)){
+    const base=id&&/^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube.com/embed/"+id:"https://www.youtube.com/embed/videoseries";
+    return {url:base+"?list="+encodeURIComponent(list),kind:"playlist"};
   }
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id)){$("youtube-note").textContent="That link doesn't look like a video or playlist URL.";return;}
-  $("youtube-frame").src="https://www.youtube.com/embed/"+id;
-  $("youtube-note").textContent="If the player is blocked, your network or YouTube settings may not allow it.";
-});
-let tiktokQueue=[],tiktokIndex=0;
-function showTikTokQueueItem(){
-  if(!tiktokQueue.length){$("tiktok-count").textContent="0 / 0";return;}
-  const id=tiktokQueue[tiktokIndex];
-  $("tiktok-frame").src="https://www.tiktok.com/player/v1/"+id+"?music_info=1&description=1";
-  $("tiktok-count").textContent=(tiktokIndex+1)+" / "+tiktokQueue.length;
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return null;
+  return {url:"https://www.youtube.com/embed/"+id,kind:"video"};
 }
-$("tiktok-load").addEventListener("click",()=>{
-  const raw=$("tiktok-url").value.trim().split(/[\s,]+/).filter(Boolean);
-  const ids=[];
-  for(const value of raw){
-    const url=safeHttpsUrl(value);
-    if(!url || !["tiktok.com","www.tiktok.com","m.tiktok.com"].includes(url.hostname))continue;
-    const match=url.pathname.match(/\/video\/(\d+)/);
-    if(match && !ids.includes(match[1]))ids.push(match[1]);
-  }
-  if(!ids.length){$("tiktok-note").textContent="No valid TikTok video links found. Paste video URLs containing /video/.";return;}
-  tiktokQueue=ids;tiktokIndex=0;showTikTokQueueItem();
-  $("tiktok-note").textContent="Loaded "+ids.length+" video(s). Use Next and Previous to move through your queue.";
+function playYoutubeLink(value){
+  const parsed=youtubeEmbed(value);
+  if(!parsed){$("youtube-note").textContent="Enter a valid YouTube video, Shorts, or playlist URL.";return false;}
+  $("youtube-url").value=value;
+  $("youtube-frame").src=parsed.url;
+  $("youtube-note").textContent=(parsed.kind==="playlist"?"Playlist":"Video")+" loaded. YouTube controls let you browse and play it.";
+  return true;
+}
+function renderYoutubeSaved(){
+  const list=$("youtube-saved-list");if(!list)return;list.replaceChildren();
+  if(!savedYoutubeLinks.length){const p=document.createElement("small");p.textContent="No saved links yet.";p.style.color="var(--muted)";list.append(p);return;}
+  savedYoutubeLinks.forEach((item,index)=>{
+    const row=document.createElement("div");row.className="game-room-card";
+    const play=document.createElement("button");play.type="button";play.className="secondary";play.textContent="▶ "+(item.kind==="playlist"?"Playlist · ":"Video · ")+item.url;play.style.flex="1";play.style.minWidth="0";play.style.overflowWrap="anywhere";play.addEventListener("click",()=>playYoutubeLink(item.url));
+    const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Remove";del.addEventListener("click",()=>{savedYoutubeLinks.splice(index,1);localStorage.setItem("oxide_youtube_links_v1",JSON.stringify(savedYoutubeLinks));renderYoutubeSaved();scheduleCloudSave();});
+    row.append(play,del);list.append(row);
+  });
+}
+$("youtube-load").addEventListener("click",()=>playYoutubeLink($("youtube-url").value.trim()));
+$("youtube-save").addEventListener("click",()=>{
+  const value=$("youtube-url").value.trim(),parsed=youtubeEmbed(value);
+  if(!parsed){$("youtube-note").textContent="Load a valid YouTube video or playlist link before saving.";return;}
+  if(!savedYoutubeLinks.some(item=>item.url===value))savedYoutubeLinks.unshift({url:value,kind:parsed.kind,savedAt:new Date().toISOString()});
+  savedYoutubeLinks=savedYoutubeLinks.slice(0,100);
+  localStorage.setItem("oxide_youtube_links_v1",JSON.stringify(savedYoutubeLinks));
+  renderYoutubeSaved();scheduleCloudSave();$("youtube-note").textContent="Saved to your OXIDE account"+(oxideAccount?" cloud library.":" on this device. Sign in to sync it across devices.");
 });
-$("tiktok-prev").addEventListener("click",()=>{if(tiktokQueue.length){tiktokIndex=(tiktokIndex-1+tiktokQueue.length)%tiktokQueue.length;showTikTokQueueItem();}});
-$("tiktok-next").addEventListener("click",()=>{if(tiktokQueue.length){tiktokIndex=(tiktokIndex+1)%tiktokQueue.length;showTikTokQueueItem();}});
+savedYoutubeLinks=safeRead("oxide_youtube_links_v1",[]);
+if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];
+renderYoutubeSaved();
+
+let mp3Items=[],mp3Urls=[],mp3Index=0,cloudAudioTracks=[];
+function clearMp3Urls(){mp3Urls.forEach(url=>URL.revokeObjectURL(url));mp3Urls=[];}
+function playMp3Item(index){
+  if(index<0||index>=mp3Items.length)return;
+  mp3Index=index;$("mp3-audio").src=mp3Urls[index];$("mp3-audio").play().catch(()=>{});
+  $("mp3-note").textContent="Playing "+mp3Items[index].name+" ("+(index+1)+" of "+mp3Items.length+").";
+  [...$("mp3-cloud-list").children].forEach((el,i)=>el.style.borderColor=i===index?"var(--acid)":"var(--line)");
+}
+async function loadCloudAudio(){
+  if(!oxideAccount){$("mp3-cloud-list").textContent="Sign in to see your cloud songs.";return;}
+  try{
+    const response=await fetch("/api/account/audio",{credentials:"same-origin"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"Could not load cloud songs.");
+    cloudAudioTracks=data.tracks||[];
+    const list=$("mp3-cloud-list");list.replaceChildren();
+    if(!cloudAudioTracks.length){const p=document.createElement("small");p.textContent="No songs uploaded yet.";p.style.color="var(--muted)";list.append(p);return;}
+    cloudAudioTracks.forEach(track=>{
+      const row=document.createElement("div");row.className="game-room-card";
+      const play=document.createElement("button");play.type="button";play.className="secondary";play.style.flex="1";play.style.minWidth="0";play.style.textAlign="left";play.textContent="♫ "+track.filename+" · "+(Number(track.file_size)/1048576).toFixed(1)+" MB";
+      play.addEventListener("click",async()=>{
+        try{
+          const audio=await fetch("/api/account/audio/"+encodeURIComponent(track.id),{credentials:"same-origin"});
+          if(!audio.ok)throw new Error("Could not load this song.");
+          const blob=await audio.blob();clearMp3Urls();const url=URL.createObjectURL(blob);mp3Urls=[url];mp3Items=[{name:track.filename}];mp3Index=0;$("mp3-audio").src=url;$("mp3-audio").play().catch(()=>{});$("mp3-note").textContent="Playing cloud song: "+track.filename;
+        }catch(error){$("mp3-note").textContent=error.message;}
+      });
+      const del=document.createElement("button");del.type="button";del.className="secondary";del.textContent="Delete";
+      del.addEventListener("click",async()=>{if(!confirm("Delete "+track.filename+" from your cloud library?"))return;try{const response=await fetch("/api/account/audio/"+encodeURIComponent(track.id),{method:"DELETE",credentials:"same-origin"});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Delete failed.");await loadCloudAudio();$("mp3-note").textContent="Song deleted from cloud storage.";}catch(error){$("mp3-note").textContent=error.message;}});
+      row.append(play,del);list.append(row);
+    });
+  }catch(error){$("mp3-note").textContent=error.message;}
+}
+$("mp3-files").addEventListener("change",async()=>{
+  const files=Array.from($("mp3-files").files||[]).filter(file=>file.type.startsWith("audio/")||/\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(file.name));
+  if(!files.length)return;
+  if(!oxideAccount){$("mp3-note").textContent="Sign in to OXIDE before uploading songs to cloud storage.";return;}
+  $("mp3-note").textContent="Uploading "+files.length+" song(s)…";
+  let uploaded=0;
+  for(const file of files){
+    try{
+      const response=await fetch("/api/account/audio",{method:"POST",credentials:"same-origin",headers:{"Content-Type":file.type||"application/octet-stream","X-Audio-Type":file.type||"audio/mpeg","X-File-Name":encodeURIComponent(file.name)},body:file});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Upload failed for "+file.name);
+      uploaded++;
+    }catch(error){$("mp3-note").textContent=uploaded+" uploaded. "+error.message;break;}
+  }
+  $("mp3-files").value="";
+  await loadCloudAudio();
+  if(uploaded===files.length)$("mp3-note").textContent="Uploaded "+uploaded+" song(s) to your OXIDE cloud library.";
+});
+function advanceMp3(direction){if(!mp3Items.length)return;const next=mp3Index+direction;if(next>=0&&next<mp3Items.length)playMp3Item(next);else if($("mp3-repeat").checked)playMp3Item((next+mp3Items.length)%mp3Items.length);}
+$("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
+$("mp3-next").addEventListener("click",()=>advanceMp3(1));
+$("mp3-audio").addEventListener("ended",()=>{if(mp3Index+1<mp3Items.length)playMp3Item(mp3Index+1);else if($("mp3-repeat").checked&&mp3Items.length)playMp3Item(0);});
 let mp3Items=[],mp3Urls=[],mp3Index=0;
 function playMp3Item(index){
   if(index<0||index>=mp3Items.length)return;
@@ -904,9 +969,9 @@ $("code-input").addEventListener("input",()=>{
     $("code-save-note").textContent="Draft autosaved"+(oxideAccount?" · cloud syncing":" · this device");
   },500);
 });
-["youtube-url","tiktok-url","browser-url"].forEach(id=>{
+["youtube-url","browser-url"].forEach(id=>{
   $(id).addEventListener("input",()=>{
-    localStorage.setItem("oxide_media_v1",JSON.stringify({youtubeUrl:$("youtube-url").value,tiktokUrls:$("tiktok-url").value,browserUrl:$("browser-url").value}));
+    localStorage.setItem("oxide_media_v1",JSON.stringify({youtubeUrl:$("youtube-url").value,browserUrl:$("browser-url").value}));
     scheduleCloudSave();
   });
 });
@@ -955,19 +1020,20 @@ document.addEventListener("keydown",e=>{
 
 if(typeof mediaPrefs.codeInput==="string")$("code-input").value=mediaPrefs.codeInput;
 if(typeof mediaPrefs.youtubeUrl==="string")$("youtube-url").value=mediaPrefs.youtubeUrl;
-if(typeof mediaPrefs.tiktokUrls==="string")$("tiktok-url").value=mediaPrefs.tiktokUrls;
+if(Array.isArray(mediaPrefs.savedYoutubeLinks))savedYoutubeLinks=mediaPrefs.savedYoutubeLinks.filter(x=>x&&typeof x.url==="string").slice(0,100);
+renderYoutubeSaved();
 if(typeof mediaPrefs.browserUrl==="string")$("browser-url").value=mediaPrefs.browserUrl;
-["code-input","youtube-url","tiktok-url","browser-url"].forEach(id=>{
+["code-input","youtube-url","browser-url"].forEach(id=>{
   $(id).addEventListener("input",()=>{
     if(id==="code-input")localStorage.setItem("oxide_code_lab_v1",$(id).value);
     localStorage.setItem("oxide_media_v1",JSON.stringify({
       codeInput:$("code-input").value,youtubeUrl:$("youtube-url").value,
-      tiktokUrls:$("tiktok-url").value,browserUrl:$("browser-url").value
+      browserUrl:$("browser-url").value
     }));
     scheduleCloudSave();
   });
 });
-applyAppearance();renderAll();renderSavedGames();checkStatus();updateNetworkIndicators();initAccount();
+applyAppearance();renderAll();renderSavedGames();renderYoutubeSaved();checkStatus();updateNetworkIndicators();initAccount().then(loadCloudAudio);
 </script>
 <div id="oxide-version" aria-label="OXIDE version 6.4.1" style="position:fixed;right:12px;bottom:10px;z-index:20;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font:11px/1.2 monospace;opacity:.8;pointer-events:none">OXIDE v6.4.1</div>
 <script src="/messaging.js?v=6.4.1" defer></script>
