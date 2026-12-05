@@ -91,6 +91,8 @@
     const rename=$("msg-rename-group");
     rename.hidden=!(chat.kind==="group" && (String(chat.created_by)===String(currentUser.id) || currentUser.role==="owner" || currentUser.role==="admin"));
     rename.dataset.chatId=chat.id;
+    const addMembers=$("msg-add-group-members");
+    if(addMembers){addMembers.hidden=chat.kind!=="group";addMembers.dataset.chatId=chat.id;}
     $("msg-body").disabled = false;
     $("msg-send").disabled = false;
     await refreshChats();
@@ -118,6 +120,16 @@
         const content = document.createElement("div");
         content.textContent = message.body;
         bubble.append(meta, content);
+        if(message.username===currentUser.username||currentUser.role==="owner"||currentUser.role==="admin"){
+          const remove=document.createElement("button");
+          remove.type="button";remove.className="secondary msg-delete-message";remove.textContent="Delete";
+          remove.addEventListener("click",async()=>{
+            if(!confirm("Delete this message?"))return;
+            try{await api("/api/messaging/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(message.id),{method:"DELETE"});await loadMessages(id,true);await refreshChats();say("Message deleted.");}
+            catch(error){say(error.message);}
+          });
+          bubble.append(remove);
+        }
         history.append(bubble);
       }
       if (wasNearBottom) history.scrollTop = history.scrollHeight;
@@ -174,6 +186,20 @@
     if(!username)return say("Enter an OXIDE username.");
     try{const result=await api("/api/messaging/friends/request",{method:"POST",body:body({username})});$("msg-friend-user").value="";say(result.message||"Friend request sent.");refreshFriends();}
     catch(error){say(error.message);}
+  });
+  $("msg-add-group-members").addEventListener("click",async()=>{
+    const id=$("msg-add-group-members").dataset.chatId;
+    const usernames=$("msg-add-group-users").value.split(",").map(value=>value.trim()).filter(Boolean);
+    if(!id||!usernames.length)return say("Enter one or more usernames to add.");
+    try{
+      const result=await api("/api/messaging/conversations/"+encodeURIComponent(id)+"/members",{method:"POST",body:body({usernames})});
+      $("msg-add-group-users").value="";
+      say(result.message||"Group members updated.");
+      await refreshChats();
+      const data=await api("/api/messaging/conversations");
+      const chat=data.conversations.find(item=>String(item.id)===String(id));
+      if(chat)await openChat(chat);
+    }catch(error){say(error.message);}
   });
   $("msg-rename-group").addEventListener("click",async()=>{
     const id=$("msg-rename-group").dataset.chatId;
