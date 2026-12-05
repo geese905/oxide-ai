@@ -101,6 +101,9 @@ body.compact .thread{padding:5px 7px}
 .secret-view iframe{max-width:100%}
 #snake-canvas{max-width:min(100%,720px);max-height:70vh}
 @media(max-width:650px){.msg-room-heading{flex-wrap:wrap}.msg-room-heading .msg-room-title{min-width:100%}}
+#mp3-list button{overflow-wrap:anywhere;max-width:100%;text-align:left}
+#mp3-files{max-width:100%}
+@media(max-width:560px){#mp3-list{max-height:180px;overflow:auto}.secret-view canvas{max-width:100%}}
 </style>
 </head>
 <body>
@@ -273,8 +276,13 @@ body.compact .thread{padding:5px 7px}
       <p style="color:var(--muted)">Choose MP3 or other audio files from your device. Files play locally in this browser and are not uploaded.</p>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
       <div id="mp3-list" style="display:flex;flex-direction:column;gap:6px;margin:12px 0"></div>
+      <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap">
+        <button class="secondary" id="mp3-prev" type="button">⏮ Previous</button>
+        <button class="secondary" id="mp3-next" type="button">Next ⏭</button>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px"><input id="mp3-repeat" type="checkbox"> Repeat playlist</label>
+      </div>
       <audio id="mp3-audio" controls style="width:100%;margin-top:10px"></audio>
-      <p id="mp3-note" style="color:var(--muted);font-size:12px">Select files to build your local playlist.</p>
+      <p id="mp3-note" style="color:var(--muted);font-size:12px">Select files to build your local playlist. Audio files stay on this device.</p>
     </section>
     <section class="secret-view" id="browser-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
@@ -502,6 +510,8 @@ async function sendMessage(text) {
     body.textContent=data.reply;
   } catch(err) {
     body.textContent="Error: "+err.message;
+    // Keep the exact prompt available for retry instead of making the user retype it.
+    if(!promptEl.value.trim()) promptEl.value=clean;
   } finally {
     busy=false; $("send").disabled=false; $("send").textContent="Send"; renderThreads(); messagesEl.scrollTop=messagesEl.scrollHeight; promptEl.focus();
   }
@@ -622,7 +632,18 @@ $("mp3-files").addEventListener("change",()=>{
   $("mp3-note").textContent=mp3Items.length?mp3Items.length+" audio file(s) loaded on this device.":"No supported audio files selected.";
   if(mp3Items.length)playMp3Item(0);else $("mp3-audio").removeAttribute("src");
 });
-$("mp3-audio").addEventListener("ended",()=>{if(mp3Index+1<mp3Items.length)playMp3Item(mp3Index+1);});
+function advanceMp3(direction){
+  if(!mp3Items.length)return;
+  const next=mp3Index+direction;
+  if(next>=0&&next<mp3Items.length)playMp3Item(next);
+  else if($("mp3-repeat").checked)playMp3Item((next+mp3Items.length)%mp3Items.length);
+}
+$("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
+$("mp3-next").addEventListener("click",()=>advanceMp3(1));
+$("mp3-audio").addEventListener("ended",()=>{
+  if(mp3Index+1<mp3Items.length)playMp3Item(mp3Index+1);
+  else if($("mp3-repeat").checked&&mp3Items.length)playMp3Item(0);
+});
 $("browser-load").addEventListener("click",()=>{
   const url=safeHttpsUrl($("browser-url").value.trim());
   if(!url){$("browser-note").textContent="Enter a valid HTTPS address.";return;}
