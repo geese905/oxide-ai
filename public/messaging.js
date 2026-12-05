@@ -21,7 +21,7 @@
     currentUser = user;
     $("msg-setup").style.display = "none";
     $("msg-app").style.display = "block";
-    $("msg-welcome").textContent = "Signed in as @" + user.username;
+    $("msg-welcome").textContent = "Signed in as @" + user.username + (user.role==="owner" ? " · OXIDE OWNER" : user.role==="admin" ? " · ADMIN" : "");
     say("You're signed in. Start a DM or create a group.");
     refreshChats();
     refreshFriends();
@@ -88,7 +88,7 @@
     const others = (chat.members || []).filter(name => name !== currentUser.username);
     $("msg-room-title").textContent = chat.kind === "group" ? chat.title + " · " + (chat.members || []).length + " members" : "@" + (others[0] || "Direct message");
     const rename=$("msg-rename-group");
-    rename.hidden=!(chat.kind==="group" && (String(chat.created_by)===String(currentUser.id) || currentUser.username==="geekbar_99_owner"));
+    rename.hidden=!(chat.kind==="group" && (String(chat.created_by)===String(currentUser.id) || currentUser.role==="owner" || currentUser.role==="admin"));
     rename.dataset.chatId=chat.id;
     $("msg-body").disabled = false;
     $("msg-send").disabled = false;
@@ -113,7 +113,7 @@
         bubble.className = "msg-bubble" + (message.username === currentUser.username ? " mine" : "");
         const meta = document.createElement("small");
         const date = new Date(message.created_at);
-        meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : "") + " · " + date.toLocaleString();
+        meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : ["romanisgoat","beam"].includes(message.username) ? " · ADMIN" : "") + " · " + date.toLocaleString();
         const content = document.createElement("div");
         content.textContent = message.body;
         bubble.append(meta, content);
@@ -151,7 +151,7 @@
       if(!data.friends.length){const empty=document.createElement("small");empty.textContent="No friends yet.";empty.style.color="var(--muted)";list.append(empty);return;}
       for(const friend of data.friends){
         const row=document.createElement("div");row.className="msg-friend-item";
-        const name=document.createElement("span");name.textContent="@"+friend.username+(friend.username==="geekbar_99_owner"?" · OWNER":"");
+        const name=document.createElement("span");name.textContent="@"+friend.username+(friend.username==="geekbar_99_owner"?" · OWNER":["romanisgoat","beam"].includes(friend.username)?" · ADMIN":"");
         row.append(name);
         if(friend.status==="accepted"){
           const message=document.createElement("button");message.type="button";message.className="secondary";message.textContent="Message";
