@@ -45,6 +45,19 @@ body.compact .thread{padding:5px 7px}
 .secret-view textarea{width:100%;min-height:180px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px ui-monospace,monospace}
 #snake-canvas{display:block;max-width:100%;background:#08090c;border:1px solid var(--line);border-radius:8px;image-rendering:pixelated}
 @media(max-width:500px){.secret-grid{grid-template-columns:1fr}}
+.msg-auth,.msg-create,.msg-conversations,.msg-room{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px}
+.msg-toolbar,.msg-inline,.msg-send{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.msg-create{margin:12px 0}.msg-create .field{margin:8px 0}
+.msg-inline input,.msg-send input{min-width:0;flex:1;padding:9px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:7px}
+.msg-layout{display:grid;grid-template-columns:minmax(130px, .8fr) minmax(0,2fr);gap:10px;min-height:260px}
+.msg-conversations{min-width:0}.msg-chat-item{display:block;width:100%;margin-top:7px;text-align:left;padding:9px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:7px;overflow-wrap:anywhere}
+.msg-chat-item.active{border-color:var(--acid)}.msg-room{display:flex;flex-direction:column;min-width:0}.msg-room-title{font-weight:700;border-bottom:1px solid var(--line);padding-bottom:8px}
+.msg-history{flex:1;min-height:150px;max-height:280px;overflow:auto;padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.msg-bubble{max-width:95%;align-self:flex-start;padding:8px 10px;border-radius:9px;background:#08090c;overflow-wrap:anywhere}
+.msg-bubble.mine{align-self:flex-end;border:1px solid var(--accent)}
+.msg-bubble small{display:block;color:var(--muted);font-size:10px;margin-bottom:3px}
+.msg-send{margin-top:8px}.msg-feedback{color:#fca5a5;font-size:12px;min-height:18px}
+@media(max-width:540px){.msg-layout{grid-template-columns:1fr}.msg-conversations{max-height:130px;overflow:auto}.msg-history{max-height:220px}}
 </style>
 </head>
 <body>
@@ -104,7 +117,7 @@ body.compact .thread{padding:5px 7px}
     <div class="secret-grid">
       <button type="button" data-secret-view="arcade-view">🎮 Arcade</button>
       <button type="button" data-secret-view="code-view">⌨ Code Lab</button>
-      <button type="button" data-secret-view="notes-view">✉ Message Pad</button>
+      <button type="button" data-secret-view="messaging-view">💬 Messaging</button>
       <button type="button" data-secret-view="ai-view">✦ OXIDE AI</button>
     </div>
     <section class="secret-view" id="arcade-view">
@@ -119,12 +132,32 @@ body.compact .thread{padding:5px 7px}
       <button class="primary" id="run-code" type="button" style="margin-top:10px">Run HTML preview</button>
       <iframe id="code-preview" title="Code preview" sandbox="allow-scripts" style="width:100%;height:180px;background:white;border:1px solid var(--line);border-radius:8px;margin-top:10px"></iframe>
     </section>
-    <section class="secret-view" id="notes-view">
-      <h3>Message Pad</h3>
-      <p style="color:var(--muted)">A private note area saved in this browser. It does not send messages to other people.</p>
-      <textarea id="message-pad" placeholder="Write a message or note..."></textarea>
-      <button class="primary" id="save-pad" type="button" style="margin-top:10px">Save note</button>
-      <span id="pad-status" style="margin-left:8px;color:var(--muted)"></span>
+    <section class="secret-view" id="messaging-view">
+      <h3>OXIDE Messaging</h3>
+      <p style="color:var(--muted)">Private direct messages and group chats. Use a username, not your real name.</p>
+      <div id="msg-setup" class="msg-auth">
+        <div class="field"><label for="msg-username">Username</label><input id="msg-username" maxlength="20" autocomplete="username" placeholder="letters, numbers, underscores"></div>
+        <div class="field"><label for="msg-password">Password (10+ characters)</label><input id="msg-password" type="password" autocomplete="current-password" minlength="10" maxlength="200"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" id="msg-login" type="button">Log in</button><button class="secondary" id="msg-register" type="button">Create account</button></div>
+      </div>
+      <div id="msg-app" style="display:none">
+        <div class="msg-toolbar"><span id="msg-welcome"></span><button class="secondary" id="msg-logout" type="button">Log out</button></div>
+        <div class="msg-create">
+          <div class="field"><label for="msg-dm-user">Start a direct message</label><div class="msg-inline"><input id="msg-dm-user" maxlength="20" placeholder="Their username"><button class="secondary" id="msg-start-dm" type="button">Start DM</button></div></div>
+          <div class="field"><label for="msg-group-title">Create a group chat</label><input id="msg-group-title" maxlength="60" placeholder="Group name"></div>
+          <div class="field"><label for="msg-group-users">Invite usernames (comma-separated)</label><input id="msg-group-users" placeholder="alex, sam, jordan"></div>
+          <button class="secondary" id="msg-create-group" type="button">Create group</button>
+        </div>
+        <div class="msg-layout">
+          <div class="msg-conversations"><strong>Chats</strong><div id="msg-chat-list"></div></div>
+          <div class="msg-room">
+            <div id="msg-room-title" class="msg-room-title">Choose a chat</div>
+            <div id="msg-history" class="msg-history"><span style="color:var(--muted)">Your conversations will appear here.</span></div>
+            <form id="msg-send-form" class="msg-send"><input id="msg-body" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><button class="primary" type="submit" disabled id="msg-send">Send</button></form>
+          </div>
+        </div>
+      </div>
+      <p id="msg-feedback" class="msg-feedback" role="status"></p>
     </section>
     <section class="secret-view" id="ai-view">
       <h3>OXIDE AI</h3>
