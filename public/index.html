@@ -343,7 +343,8 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
             <div id="msg-chat-list"></div>
           </div>
           <div class="msg-room">
-            <div class="msg-room-heading"><div id="msg-room-title" class="msg-room-title">Choose a chat</div><button class="secondary" id="msg-rename-group" type="button" hidden>Rename group</button></div>
+            <div class="msg-room-heading"><div id="msg-room-title" class="msg-room-title">Choose a chat</div><button class="secondary" id="msg-rename-group" type="button" hidden>Rename group</button>
+              <div class="msg-inline" style="gap:6px;margin-top:6px"><input id="msg-add-group-users" placeholder="Usernames to add, comma-separated" aria-label="Usernames to add to group"><button class="secondary" id="msg-add-group-members" type="button" hidden>Add people</button></div></div>
             <div id="msg-history" class="msg-history"><span style="color:var(--muted)">Your conversations will appear here.</span></div>
             <form id="msg-send-form" class="msg-send"><input id="msg-body" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><button class="primary" type="submit" disabled id="msg-send">Send</button></form>
           </div>
@@ -383,7 +384,7 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
           <button class="primary" id="game-start" type="button" hidden>Deal cards</button>
           <div id="game-blackjack-actions" class="game-actions" hidden><button class="primary" id="game-hit" type="button">Hit</button><button class="secondary" id="game-stand" type="button">Stand</button></div>
           <div id="game-poker-actions" class="game-actions" hidden><p>Select cards to discard, then draw replacements.</p><button class="primary" id="game-poker-draw" type="button">Draw selected cards</button></div>
-          <div class="game-actions"><button class="secondary" id="game-copy-code" type="button">Copy invite code</button><button class="secondary" id="game-leave" type="button">Leave table</button></div>
+          <div class="game-actions"><button class="secondary" id="game-copy-code" type="button">Copy invite code</button><button class="secondary" id="game-leave" type="button">Leave table</button><button class="secondary" id="game-delete" type="button" hidden>Delete table</button></div>
         </div>
       </section>
       <h3>Community Game Engine</h3>
