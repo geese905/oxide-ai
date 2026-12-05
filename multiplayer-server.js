@@ -249,6 +249,16 @@ export function attachMultiplayer(app) {
     }catch(e){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(e);}
     finally{if(transaction&&client)await client.query("ROLLBACK").catch(()=>{});if(client)client.release();}
   });
+  app.delete("/api/games/rooms/:code", ...auth, async(req,res,next)=>{
+    let client;
+    try{
+      await ready;client=await pool.connect();
+      const removed=await client.query("DELETE FROM oxide_game_rooms WHERE code=$1 AND owner_id=$2 RETURNING code",[String(req.params.code||"").toUpperCase(),req.gameUser.id]);
+      if(!removed.rowCount)return res.status(404).json({error:"Table not found, or only its host can delete it."});
+      res.json({ok:true});
+    }catch(error){next(error);}
+    finally{if(client)client.release();}
+  });
   app.post("/api/games/rooms/:code/leave", ...auth, async(req,res,next)=>{
     let client;
     try{
