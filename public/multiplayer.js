@@ -349,9 +349,7 @@
         play.addEventListener("click", async () => {
           try {
             const full = await api("/api/community/games/" + encodeURIComponent(game.id));
-            $("community-preview-title").textContent = full.game.title + " · by @" + full.game.author;
-            $("community-preview").srcdoc = full.game.html;
-            $("community-preview-wrap").hidden = false;
+            openCodePreview(full.game.html, "OXIDE · COMMUNITY GAME · " + full.game.title + " · by @" + full.game.author);
           } catch (error) {
             say(error.message);
           }
