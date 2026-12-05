@@ -45,6 +45,30 @@ body.compact .thread{padding:5px 7px}
 .secret-view textarea{width:100%;min-height:180px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px ui-monospace,monospace}
 #snake-canvas{display:block;max-width:100%;background:#08090c;border:1px solid var(--line);border-radius:8px;image-rendering:pixelated}
 @media(max-width:500px){.secret-grid{grid-template-columns:1fr}}
+/* Optional forced phone layout, usable even when the browser window is wide */
+body.phone-mode .sidebar{position:fixed;inset:0 auto 0 0;width:min(86vw,300px);height:100dvh;transform:translateX(-105%);transition:transform .2s;z-index:20;box-shadow:0 0 30px #0008}
+body.phone-mode.menu-right .sidebar{inset:0 0 0 auto;transform:translateX(105%)}
+body.phone-mode .sidebar.open,body.phone-mode.menu-right .sidebar.open{transform:translateX(0)}
+body.phone-mode .mobile-toggle{display:inline-block;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 10px;margin-right:8px}
+body.phone-mode .topbar{height:54px;padding:0 10px;gap:6px}
+body.phone-mode .topbar>.status{display:none}
+body.phone-mode .topbar>div:last-child{gap:6px!important}
+body.phone-mode #account-open{padding:7px 9px}
+body.phone-mode .messages{padding:16px 12px;gap:14px}
+body.phone-mode .hero h1{font-size:29px}
+body.phone-mode .prompts{grid-template-columns:1fr}
+body.phone-mode .composer-area{padding:8px 9px max(10px,env(safe-area-inset-bottom))}
+body.phone-mode .composer{gap:7px;padding:8px;border-radius:12px}
+body.phone-mode #prompt{font-size:16px}
+body.phone-mode .secret-panel{width:100%;max-height:94dvh;padding:15px}
+body.phone-mode .secret-grid{grid-template-columns:1fr}
+body.phone-mode .secret-grid button{min-height:54px}
+body.phone-mode .msg-layout{grid-template-columns:1fr;grid-template-rows:minmax(120px,30%) minmax(0,1fr)}
+body.phone-mode .msg-conversations{border-right:0;border-bottom:1px solid var(--line);max-height:180px;overflow:auto}
+body.phone-mode .msg-history{max-height:none}
+body.phone-mode .secret-view iframe{max-width:100%}
+body.phone-mode button{touch-action:manipulation;min-height:40px}
+body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:16px}
 .msg-auth,.msg-create,.msg-conversations,.msg-room{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:12px}
 .msg-toolbar,.msg-inline,.msg-send{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .msg-create{margin:12px 0}.msg-create .field{margin:8px 0}
@@ -156,6 +180,7 @@ body.compact .thread{padding:5px 7px}
       <div class="field"><label for="menu-width">Menu width: <span id="menu-width-label">270</span> px</label><input id="menu-width" type="range" min="220" max="380" value="270"></div>
       <div class="field"><label for="font-size">Text size: <span id="font-size-label">15</span> px</label><input id="font-size" type="range" min="12" max="21" value="15"></div>
       <div class="field"><label for="compact-mode">Layout spacing</label><select id="compact-mode"><option value="normal">Normal</option><option value="compact">Compact</option></select></div>
+      <div class="field"><label for="phone-layout">Phone layout</label><select id="phone-layout"><option value="auto">Automatic</option><option value="phone">Phone mode</option></select><span class="help">Phone mode uses a compact, touch-friendly layout. Choose Automatic to use your device size.</span></div>
       <div class="section">Customize background &amp; colors</div>
       <div class="field"><label for="bg-color">Page background</label><input id="bg-color" type="color" value="#0c0d10"></div>
       <div class="field"><label for="panel-color">Menu / panel color</label><input id="panel-color" type="color" value="#13151a"></div>
@@ -359,7 +384,7 @@ body.compact .thread{padding:5px 7px}
 const THREADS_KEY = "oxide_threads_v4";
 const PREFS_KEY = "oxide_prefs_v4";
 const defaultPrefs = { model: "openai/gpt-oss-120b", instructions: "You are Oxide, a clear, fast, and helpful AI assistant." };
-const defaultAppearance = { name:"OXIDE", menuSide:"left", menuWidth:270, fontSize:15, compact:false, bg:"#0c0d10", panel:"#13151a", accent:"#087f9f", text:"#f1f3f7", wallpaper:"" };
+const defaultAppearance = { name:"OXIDE", menuSide:"left", menuWidth:270, fontSize:15, compact:false, phoneLayout:"auto", bg:"#0c0d10", panel:"#13151a", accent:"#087f9f", text:"#f1f3f7", wallpaper:"" };
 let appearance = {...defaultAppearance, ...safeRead("oxide_appearance_v1", {})};
 let prefs = {...defaultPrefs, ...safeRead(PREFS_KEY, {})};
 let threads = safeRead(THREADS_KEY, []);
@@ -479,6 +504,7 @@ function applyAppearance() {
   root.style.setProperty("--font-size",`${appearance.fontSize||15}px`);
   document.body.classList.toggle("menu-right",appearance.menuSide==="right");
   document.body.classList.toggle("compact",!!appearance.compact);
+  document.body.classList.toggle("phone-mode",appearance.phoneLayout==="phone");
   document.body.style.setProperty("--wallpaper",appearance.wallpaper ? `url("${appearance.wallpaper.replace(/[\"\\]/g,"\\$&")}")` : "none");
   $("brand-name").textContent=(appearance.name || "OXIDE");
 }
@@ -488,7 +514,7 @@ function mixColor(hex,other,amount){
 }
 function fillAppearanceControls(){
   $("app-name").value=appearance.name; $("menu-side").value=appearance.menuSide; $("menu-width").value=appearance.menuWidth;
-  $("menu-width-label").textContent=appearance.menuWidth; $("font-size").value=appearance.fontSize||15; $("font-size-label").textContent=appearance.fontSize||15; $("compact-mode").value=appearance.compact?"compact":"normal";
+  $("menu-width-label").textContent=appearance.menuWidth; $("font-size").value=appearance.fontSize||15; $("font-size-label").textContent=appearance.fontSize||15; $("compact-mode").value=appearance.compact?"compact":"normal"; $("phone-layout").value=appearance.phoneLayout||"auto";
   $("bg-color").value=appearance.bg; $("panel-color").value=appearance.panel; $("accent-color").value=appearance.accent;
   $("text-color").value=appearance.text; $("wallpaper").value=appearance.wallpaper;
 }
@@ -593,7 +619,7 @@ $("save-settings").addEventListener("click",()=>{
   prefs={model,instructions:$("instructions").value.trim()||defaultPrefs.instructions};
   const wallpaper=$("wallpaper").value.trim();
   if(wallpaper && !/^https?:\/\//i.test(wallpaper)){alert("Background image must be a public http:// or https:// URL.");return;}
-  appearance={name:$("app-name").value.trim().slice(0,24)||"OXIDE",menuSide:$("menu-side").value,menuWidth:Number($("menu-width").value),fontSize:Number($("font-size").value),compact:$("compact-mode").value==="compact",bg:$("bg-color").value,panel:$("panel-color").value,accent:$("accent-color").value,text:$("text-color").value,wallpaper};
+  appearance={name:$("app-name").value.trim().slice(0,24)||"OXIDE",menuSide:$("menu-side").value,menuWidth:Number($("menu-width").value),fontSize:Number($("font-size").value),compact:$("compact-mode").value==="compact",phoneLayout:$("phone-layout").value,bg:$("bg-color").value,panel:$("panel-color").value,accent:$("accent-color").value,text:$("text-color").value,wallpaper};
   persist();applyAppearance();$("settings-modal").classList.remove("open");checkStatus();
 });
 
