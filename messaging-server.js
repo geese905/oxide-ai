@@ -111,6 +111,7 @@ export function attachMessaging(app) {
       const username=String(req.body?.username||"").trim().toLowerCase();
       const password=String(req.body?.password||"");
       if(!/^[a-z0-9_]{3,20}$/.test(username))return res.status(400).json({error:"Username must be 3–20 characters: letters, numbers, or underscores."});
+      if(ADMIN_USERNAMES.has(username))return res.status(403).json({error:"That username is reserved for its existing OXIDE account. Sign in instead of creating a new account with it."});
       if(password.length<10||password.length>200)return res.status(400).json({error:"Password must be at least 10 characters."});
       const salt=crypto.randomBytes(16).toString("hex");
       const derived=await scrypt(password,salt,64);
