@@ -144,6 +144,13 @@ body.code-preview-open{overflow:hidden}
 #mp3-list button{overflow-wrap:anywhere;max-width:100%;text-align:left}
 #mp3-files{max-width:100%}
 @media(max-width:560px){#mp3-list{max-height:180px;overflow:auto}.secret-view canvas{max-width:100%}}
+.mp3-scope-panel{margin:12px 0;padding:12px;background:#080b10;border:1px solid var(--line);border-radius:10px;min-width:0;overflow:hidden}
+.mp3-scope-heading,.mp3-scope-footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mp3-scope-heading strong{font:800 10px ui-monospace,monospace;letter-spacing:.14em;color:var(--acid)}
+.mp3-scope-heading span,.mp3-scope-footer{font:10px ui-monospace,monospace;color:var(--muted)}
+#mp3-scope{display:block;width:100%;height:150px;margin:8px 0 5px;background:radial-gradient(ellipse at center,#10252a 0%,#080d12 72%);border:1px solid #1d3940;border-radius:6px}
+.mp3-scope-footer{font-size:9px;letter-spacing:.08em}
+@media(max-width:560px){#mp3-scope{height:120px}.mp3-scope-panel{padding:9px}}
 
 .game-lobby{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
 .game-actions,.game-join{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
@@ -463,6 +470,11 @@ body.phone-mode .network-indicators{gap:7px}
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px"><input id="mp3-repeat" type="checkbox"> Repeat playlist</label>
       </div>
       <audio id="mp3-audio" controls style="width:100%;margin-top:10px"></audio>
+      <div class="mp3-scope-panel">
+        <div class="mp3-scope-heading"><strong>LIVE OSCILLOSCOPE</strong><span id="mp3-scope-status">Waiting for audio</span></div>
+        <canvas id="mp3-scope" width="900" height="180" aria-label="Live audio waveform oscilloscope"></canvas>
+        <div class="mp3-scope-footer"><span>TIME DOMAIN</span><span>LEFT + RIGHT MIX</span></div>
+      </div>
       <div class="game-lobby"><strong>Your cloud songs</strong><div id="mp3-cloud-list" class="game-room-list" style="margin-top:8px"></div></div>
       <p id="mp3-note" role="status" style="color:var(--muted);font-size:12px">Sign in, then choose audio files to upload them to your cloud library.</p>
     </section>
@@ -940,6 +952,56 @@ $("mp3-files").addEventListener("change",async()=>{
   await loadCloudAudio();
   if(uploaded===files.length)$("mp3-note").textContent="Uploaded "+uploaded+" song(s) to your OXIDE cloud library.";
 });
+let mp3AudioContext=null,mp3Analyser=null,mp3SourceNode=null,mp3ScopeFrame=0;
+function setupMp3Oscilloscope(){
+  const audio=$("mp3-audio"),canvas=$("mp3-scope"),status=$("mp3-scope-status");
+  if(!audio||!canvas)return;
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass){status.textContent="Audio visualizer unavailable";return;}
+  try{
+    if(!mp3AudioContext){
+      mp3AudioContext=new AudioContextClass();
+      mp3Analyser=mp3AudioContext.createAnalyser();
+      mp3Analyser.fftSize=2048;
+      mp3Analyser.smoothingTimeConstant=0.72;
+      mp3SourceNode=mp3AudioContext.createMediaElementSource(audio);
+      mp3SourceNode.connect(mp3Analyser);
+      mp3Analyser.connect(mp3AudioContext.destination);
+    }
+    if(mp3AudioContext.state==="suspended")mp3AudioContext.resume();
+    status.textContent="Live signal";
+    if(!mp3ScopeFrame)drawMp3Oscilloscope();
+  }catch(error){status.textContent="Visualizer unavailable";}
+}
+function drawMp3Oscilloscope(){
+  const canvas=$("mp3-scope"),ctx=canvas.getContext("2d");
+  if(!ctx||!mp3Analyser)return;
+  const width=canvas.width,height=canvas.height,buffer=new Uint8Array(mp3Analyser.fftSize);
+  const render=()=>{
+    mp3ScopeFrame=requestAnimationFrame(render);
+    mp3Analyser.getByteTimeDomainData(buffer);
+    ctx.clearRect(0,0,width,height);
+    ctx.strokeStyle="rgba(115,205,220,.12)";ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let x=0;x<=width;x+=width/10){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+    for(let y=0;y<=height;y+=height/4){ctx.moveTo(0,y);ctx.lineTo(width,y);}
+    ctx.stroke();
+    ctx.strokeStyle="#c6ff00";ctx.lineWidth=2;ctx.shadowColor="#c6ff00";ctx.shadowBlur=9;
+    ctx.beginPath();
+    for(let i=0;i<buffer.length;i++){
+      const x=i/(buffer.length-1)*width;
+      const y=(buffer[i]/255)*height;
+      if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.stroke();ctx.shadowBlur=0;
+    ctx.strokeStyle="rgba(21,155,189,.8)";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(0,height/2);ctx.lineTo(width,height/2);ctx.stroke();
+  };
+  render();
+}
+$("mp3-audio").addEventListener("play",setupMp3Oscilloscope);
+$("mp3-audio").addEventListener("pause",()=>{const status=$("mp3-scope-status");if(status&&mp3Analyser)status.textContent="Paused · signal held";});
+$("mp3-audio").addEventListener("ended",()=>{const status=$("mp3-scope-status");if(status&&mp3Analyser)status.textContent="Track ended";});
 function advanceMp3(direction){if(!cloudAudioTracks.length)return;const next=mp3Index+direction;if(next>=0&&next<cloudAudioTracks.length)playCloudTrack(next);else if($("mp3-repeat").checked)playCloudTrack((next+cloudAudioTracks.length)%cloudAudioTracks.length);}
 $("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
 $("mp3-next").addEventListener("click",()=>advanceMp3(1));
