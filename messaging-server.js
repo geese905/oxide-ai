@@ -1,0 +1,197 @@
+import crypto from "node:crypto";
+import { promisify } from "node:util";
+import pg from "pg";
+
+const { Pool } = pg;
+const scrypt = promisify(crypto.scrypt);
+const pool = process.env.DATABASE_URL ? new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: /sslmode=require/i.test(process.env.DATABASE_URL) ? { rejectUnauthorized: false } : undefined,
+  max: 10
+}) : null;
+
+const hashToken = value => crypto.createHash("sha256").update(value).digest("hex");
+function cookie(req, name) {
+  const item = (req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith(name + "="));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+}
+function setCookie(req, res, token) {
+  const secure = req.secure || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `oxide_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${secure}`);
+}
+function clearCookie(req, res) {
+  const secure = req.secure || req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", `oxide_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`);
+}
+function database(_req, res, next) {
+  if (!pool) return res.status(503).json({ error: "Messaging database is not connected. Add DATABASE_URL in the hosting environment." });
+  next();
+}
+async function signedIn(req, res, next) {
+  try {
+    const token = cookie(req, "oxide_session");
+    if (!token) return res.status(401).json({ error: "Sign in to use messaging." });
+    const found = await pool.query(
+      "SELECT u.id,u.username FROM oxide_sessions s JOIN oxide_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()",
+      [hashToken(token)]
+    );
+    if (!found.rowCount) return res.status(401).json({ error: "Your session expired. Sign in again." });
+    req.oxideUser = found.rows[0];
+    next();
+  } catch (error) { next(error); }
+}
+const auth = [database, signedIn];
+
+async function initialize() {
+  if (!pool) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_users (
+      id BIGSERIAL PRIMARY KEY, username VARCHAR(20) NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL, password_salt TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS oxide_sessions (
+      token_hash TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS oxide_conversations (
+      id BIGSERIAL PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('dm','group')),
+      title VARCHAR(60), created_by BIGINT NOT NULL REFERENCES oxide_users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS oxide_members (
+      conversation_id BIGINT NOT NULL REFERENCES oxide_conversations(id) ON DELETE CASCADE,
+      user_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY(conversation_id,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS oxide_messages (
+      id BIGSERIAL PRIMARY KEY, conversation_id BIGINT NOT NULL REFERENCES oxide_conversations(id) ON DELETE CASCADE,
+      sender_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      body VARCHAR(2000) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS oxide_messages_conversation_idx ON oxide_messages(conversation_id,id DESC);
+    CREATE INDEX IF NOT EXISTS oxide_members_user_idx ON oxide_members(user_id,conversation_id);
+    CREATE INDEX IF NOT EXISTS oxide_sessions_expiry_idx ON oxide_sessions(expires_at);
+  `);
+  console.log("OXIDE messaging database is ready.");
+}
+const ready = initialize().catch(error => {
+  console.error("OXIDE messaging database initialization failed:", error.message);
+  throw error;
+});
+
+export function attachMessaging(app) {
+  app.get("/api/messaging/status", (_req,res) => res.json({ configured:!!pool }));
+  app.post("/api/messaging/register", database, async (req,res,next) => {
+    try {
+      const username=String(req.body?.username||"").trim().toLowerCase();
+      const password=String(req.body?.password||"");
+      if(!/^[a-z0-9_]{3,20}$/.test(username))return res.status(400).json({error:"Username must be 3–20 characters: letters, numbers, or underscores."});
+      if(password.length<10||password.length>200)return res.status(400).json({error:"Password must be at least 10 characters."});
+      const salt=crypto.randomBytes(16).toString("hex");
+      const derived=await scrypt(password,salt,64);
+      const created=await pool.query("INSERT INTO oxide_users(username,password_hash,password_salt) VALUES($1,$2,$3) RETURNING id,username",[username,derived.toString("hex"),salt]);
+      const token=crypto.randomBytes(32).toString("hex");
+      await pool.query("INSERT INTO oxide_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')",[hashToken(token),created.rows[0].id]);
+      setCookie(req,res,token);
+      res.status(201).json({user:created.rows[0]});
+    }catch(error){if(error.code==="23505")return res.status(409).json({error:"That username is already taken."});next(error);}
+  });
+  app.post("/api/messaging/login", database, async (req,res,next) => {
+    try {
+      const username=String(req.body?.username||"").trim().toLowerCase(), password=String(req.body?.password||"");
+      const found=await pool.query("SELECT id,username,password_hash,password_salt FROM oxide_users WHERE username=$1",[username]);
+      if(!found.rowCount)return res.status(401).json({error:"Incorrect username or password."});
+      const user=found.rows[0], derived=await scrypt(password,user.password_salt,64), expected=Buffer.from(user.password_hash,"hex");
+      if(expected.length!==derived.length||!crypto.timingSafeEqual(expected,derived))return res.status(401).json({error:"Incorrect username or password."});
+      const token=crypto.randomBytes(32).toString("hex");
+      await pool.query("INSERT INTO oxide_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')",[hashToken(token),user.id]);
+      setCookie(req,res,token);
+      res.json({user:{id:user.id,username:user.username}});
+    }catch(error){next(error);}
+  });
+  app.post("/api/messaging/logout", database, async (req,res,next) => {
+    try {const token=cookie(req,"oxide_session");if(token)await pool.query("DELETE FROM oxide_sessions WHERE token_hash=$1",[hashToken(token)]);clearCookie(req,res);res.json({ok:true});}
+    catch(error){next(error);}
+  });
+  app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:req.oxideUser}));
+  app.get("/api/messaging/users", ...auth, async(req,res,next)=>{
+    try{
+      const q=String(req.query.q||"").trim().toLowerCase().slice(0,20);
+      if(q.length<2)return res.json({users:[]});
+      const found=await pool.query("SELECT username FROM oxide_users WHERE username LIKE $1 ESCAPE E'\\\\' AND id<>$2 ORDER BY username LIMIT 10",[q.replace(/[\\\\%_]/g,"\\\\$&")+"%",req.oxideUser.id]);
+      res.json({users:found.rows.map(x=>x.username)});
+    }catch(error){next(error);}
+  });
+  app.get("/api/messaging/conversations", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query(`
+        SELECT c.id,c.kind,c.title,c.created_at,
+          COALESCE(json_agg(DISTINCT u.username) FILTER(WHERE u.id IS NOT NULL),'[]'::json) AS members,
+          (SELECT body FROM oxide_messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) AS last_message
+        FROM oxide_conversations c
+        JOIN oxide_members mine ON mine.conversation_id=c.id AND mine.user_id=$1
+        LEFT JOIN oxide_members om ON om.conversation_id=c.id
+        LEFT JOIN oxide_users u ON u.id=om.user_id
+        GROUP BY c.id
+        ORDER BY COALESCE((SELECT MAX(m.created_at) FROM oxide_messages m WHERE m.conversation_id=c.id),c.created_at) DESC
+      `,[req.oxideUser.id]);
+      res.json({conversations:found.rows});
+    }catch(error){next(error);}
+  });
+  app.post("/api/messaging/conversations", ...auth, async(req,res,next)=>{
+    const client=await pool.connect();
+    let transaction=false;
+    try{
+      const kind=req.body?.kind==="group"?"group":"dm";
+      const names=[...new Set((Array.isArray(req.body?.usernames)?req.body.usernames:[]).map(v=>String(v).trim().toLowerCase()).filter(v=>/^[a-z0-9_]{3,20}$/.test(v)))].filter(v=>v!==req.oxideUser.username);
+      if(!names.length)return res.status(400).json({error:"Enter at least one other valid username."});
+      if(kind==="dm"&&names.length!==1)return res.status(400).json({error:"A direct message needs exactly one other username."});
+      if(kind==="group"&&names.length>24)return res.status(400).json({error:"Groups can have up to 25 members, including you."});
+      await client.query("BEGIN");transaction=true;
+      const found=await client.query("SELECT id,username FROM oxide_users WHERE username=ANY($1::text[])",[names]);
+      if(found.rowCount!==names.length){await client.query("ROLLBACK");transaction=false;return res.status(404).json({error:"One or more usernames were not found."});}
+      if(kind==="dm"){
+        const existing=await client.query(`
+          SELECT c.id FROM oxide_conversations c
+          JOIN oxide_members a ON a.conversation_id=c.id AND a.user_id=$1
+          JOIN oxide_members b ON b.conversation_id=c.id AND b.user_id=$2
+          WHERE c.kind='dm' AND (SELECT COUNT(*) FROM oxide_members x WHERE x.conversation_id=c.id)=2 LIMIT 1
+        `,[req.oxideUser.id,found.rows[0].id]);
+        if(existing.rowCount){await client.query("COMMIT");transaction=false;return res.json({id:existing.rows[0].id});}
+      }
+      const title=kind==="group"?String(req.body?.title||"").trim().slice(0,60):null;
+      if(kind==="group"&&!title){await client.query("ROLLBACK");transaction=false;return res.status(400).json({error:"Give your group chat a name."});}
+      const made=await client.query("INSERT INTO oxide_conversations(kind,title,created_by) VALUES($1,$2,$3) RETURNING id",[kind,title,req.oxideUser.id]);
+      for(const id of [req.oxideUser.id,...found.rows.map(u=>u.id)])await client.query("INSERT INTO oxide_members(conversation_id,user_id) VALUES($1,$2)",[made.rows[0].id,id]);
+      await client.query("COMMIT");transaction=false;
+      res.status(201).json({id:made.rows[0].id});
+    }catch(error){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(error);}
+    finally{client.release();}
+  });
+  app.get("/api/messaging/conversations/:id/messages", ...auth, async(req,res,next)=>{
+    try{
+      const id=Number(req.params.id);
+      if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:"Conversation not found."});
+      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
+      if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
+      const found=await pool.query("SELECT m.id,m.body,m.created_at,u.username FROM oxide_messages m JOIN oxide_users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.id DESC LIMIT 100",[id]);
+      res.json({messages:found.rows.reverse()});
+    }catch(error){next(error);}
+  });
+  app.post("/api/messaging/conversations/:id/messages", ...auth, async(req,res,next)=>{
+    try{
+      const id=Number(req.params.id), message=String(req.body?.body||"").trim();
+      if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:"Conversation not found."});
+      if(!message||message.length>2000)return res.status(400).json({error:"Messages must be between 1 and 2,000 characters."});
+      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
+      if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
+      const inserted=await pool.query("INSERT INTO oxide_messages(conversation_id,sender_id,body) VALUES($1,$2,$3) RETURNING id,body,created_at",[id,req.oxideUser.id,message]);
+      res.status(201).json({message:{...inserted.rows[0],username:req.oxideUser.username}});
+    }catch(error){next(error);}
+  });
+  app.get("/api/messaging/ready", async(_req,res)=>{
+    try{await ready;res.json({ready:!!pool});}
+    catch{res.status(503).json({ready:false});}
+  });
+}
