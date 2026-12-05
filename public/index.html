@@ -663,6 +663,20 @@ document.addEventListener("keydown",e=>{
   if(d){e.preventDefault();if(d.x!==-snakeState.dir.x||d.y!==-snakeState.dir.y)snakeState.dir=d;}
 });
 
+if(typeof mediaPrefs.codeInput==="string")$("code-input").value=mediaPrefs.codeInput;
+if(typeof mediaPrefs.youtubeUrl==="string")$("youtube-url").value=mediaPrefs.youtubeUrl;
+if(typeof mediaPrefs.tiktokUrls==="string")$("tiktok-url").value=mediaPrefs.tiktokUrls;
+if(typeof mediaPrefs.browserUrl==="string")$("browser-url").value=mediaPrefs.browserUrl;
+["code-input","youtube-url","tiktok-url","browser-url"].forEach(id=>{
+  $(id).addEventListener("input",()=>{
+    if(id==="code-input")localStorage.setItem("oxide_code_lab_v1",$(id).value);
+    localStorage.setItem("oxide_media_v1",JSON.stringify({
+      codeInput:$("code-input").value,youtubeUrl:$("youtube-url").value,
+      tiktokUrls:$("tiktok-url").value,browserUrl:$("browser-url").value
+    }));
+    scheduleCloudSave();
+  });
+});
 applyAppearance();renderAll();renderSavedGames();checkStatus();initAccount();
 </script>
 <script src="/messaging.js" defer></script>
