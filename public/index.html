@@ -95,6 +95,12 @@ body.compact .thread{padding:5px 7px}
 .msg-friend-item button{padding:4px 7px;font-size:11px}
 .msg-role{color:var(--acid);font-size:10px;font-weight:800;margin-left:5px}
 .secret-panel canvas{display:block;width:min(100%,720px);height:auto;aspect-ratio:1;max-height:70vh;object-fit:contain}
+
+#code-input{min-height:clamp(240px,42vh,620px);resize:vertical}
+#code-preview{height:clamp(320px,60vh,760px)!important}
+.secret-view iframe{max-width:100%}
+#snake-canvas{max-width:min(100%,720px);max-height:70vh}
+@media(max-width:650px){.msg-room-heading{flex-wrap:wrap}.msg-room-heading .msg-room-title{min-width:100%}}
 </style>
 </head>
 <body>
@@ -133,6 +139,7 @@ body.compact .thread{padding:5px 7px}
       <div class="field"><label for="app-name">Website / menu name</label><input id="app-name" maxlength="24" value="OXIDE"></div>
       <div class="field"><label for="menu-side">Menu position</label><select id="menu-side"><option value="left">Left side</option><option value="right">Right side</option></select></div>
       <div class="field"><label for="menu-width">Menu width: <span id="menu-width-label">270</span> px</label><input id="menu-width" type="range" min="220" max="380" value="270"></div>
+      <div class="field"><label for="font-size">Text size: <span id="font-size-label">15</span> px</label><input id="font-size" type="range" min="12" max="21" value="15"></div>
       <div class="field"><label for="compact-mode">Layout spacing</label><select id="compact-mode"><option value="normal">Normal</option><option value="compact">Compact</option></select></div>
       <div class="section">Customize background &amp; colors</div>
       <div class="field"><label for="bg-color">Page background</label><input id="bg-color" type="color" value="#0c0d10"></div>
@@ -284,7 +291,7 @@ body.compact .thread{padding:5px 7px}
 const THREADS_KEY = "oxide_threads_v4";
 const PREFS_KEY = "oxide_prefs_v4";
 const defaultPrefs = { model: "openai/gpt-oss-120b", instructions: "You are Oxide, a clear, fast, and helpful AI assistant." };
-const defaultAppearance = { name:"OXIDE", menuSide:"left", menuWidth:270, compact:false, bg:"#0c0d10", panel:"#13151a", accent:"#087f9f", text:"#f1f3f7", wallpaper:"" };
+const defaultAppearance = { name:"OXIDE", menuSide:"left", menuWidth:270, fontSize:15, compact:false, bg:"#0c0d10", panel:"#13151a", accent:"#087f9f", text:"#f1f3f7", wallpaper:"" };
 let appearance = {...defaultAppearance, ...safeRead("oxide_appearance_v1", {})};
 let prefs = {...defaultPrefs, ...safeRead(PREFS_KEY, {})};
 let threads = safeRead(THREADS_KEY, []);
@@ -401,6 +408,7 @@ function applyAppearance() {
   root.style.setProperty("--accent2",mixColor(appearance.accent,"#ffffff",0.18));
   root.style.setProperty("--text",appearance.text);
   root.style.setProperty("--sidebar-width",`${appearance.menuWidth}px`);
+  root.style.setProperty("--font-size",`${appearance.fontSize||15}px`);
   document.body.classList.toggle("menu-right",appearance.menuSide==="right");
   document.body.classList.toggle("compact",!!appearance.compact);
   document.body.style.setProperty("--wallpaper",appearance.wallpaper ? `url("${appearance.wallpaper.replace(/[\"\\]/g,"\\$&")}")` : "none");
@@ -412,7 +420,7 @@ function mixColor(hex,other,amount){
 }
 function fillAppearanceControls(){
   $("app-name").value=appearance.name; $("menu-side").value=appearance.menuSide; $("menu-width").value=appearance.menuWidth;
-  $("menu-width-label").textContent=appearance.menuWidth; $("compact-mode").value=appearance.compact?"compact":"normal";
+  $("menu-width-label").textContent=appearance.menuWidth; $("font-size").value=appearance.fontSize||15; $("font-size-label").textContent=appearance.fontSize||15; $("compact-mode").value=appearance.compact?"compact":"normal";
   $("bg-color").value=appearance.bg; $("panel-color").value=appearance.panel; $("accent-color").value=appearance.accent;
   $("text-color").value=appearance.text; $("wallpaper").value=appearance.wallpaper;
 }
@@ -507,6 +515,7 @@ $("open-settings").addEventListener("click",()=>{$("model").value=prefs.model;$(
 $("cancel-settings").addEventListener("click",()=>$("settings-modal").classList.remove("open"));
 $("settings-modal").addEventListener("click",e=>{if(e.target===$("settings-modal"))$("settings-modal").classList.remove("open");});
 $("menu-width").addEventListener("input",()=>$("menu-width-label").textContent=$("menu-width").value);
+$("font-size").addEventListener("input",()=>$("font-size-label").textContent=$("font-size").value);
 $("reset-appearance").addEventListener("click",()=>{appearance={...defaultAppearance};fillAppearanceControls();applyAppearance();persist();});
 $("save-settings").addEventListener("click",()=>{
   const model=$("model").value.trim();
@@ -514,7 +523,7 @@ $("save-settings").addEventListener("click",()=>{
   prefs={model,instructions:$("instructions").value.trim()||defaultPrefs.instructions};
   const wallpaper=$("wallpaper").value.trim();
   if(wallpaper && !/^https?:\/\//i.test(wallpaper)){alert("Background image must be a public http:// or https:// URL.");return;}
-  appearance={name:$("app-name").value.trim().slice(0,24)||"OXIDE",menuSide:$("menu-side").value,menuWidth:Number($("menu-width").value),compact:$("compact-mode").value==="compact",bg:$("bg-color").value,panel:$("panel-color").value,accent:$("accent-color").value,text:$("text-color").value,wallpaper};
+  appearance={name:$("app-name").value.trim().slice(0,24)||"OXIDE",menuSide:$("menu-side").value,menuWidth:Number($("menu-width").value),fontSize:Number($("font-size").value),compact:$("compact-mode").value==="compact",bg:$("bg-color").value,panel:$("panel-color").value,accent:$("accent-color").value,text:$("text-color").value,wallpaper};
   persist();applyAppearance();$("settings-modal").classList.remove("open");checkStatus();
 });
 
