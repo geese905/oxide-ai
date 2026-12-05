@@ -88,6 +88,13 @@ body.compact .thread{padding:5px 7px}
 
 #account-open{padding:7px 11px;font-size:12px}
 #saved-games-list button{text-align:left;display:flex;justify-content:space-between;gap:8px}
+
+.msg-room-heading{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.msg-room-heading .msg-room-title{flex:1;border:0}
+.msg-friend-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 8px;border-radius:7px;background:#101217;color:var(--text);font-size:12px}
+.msg-friend-item button{padding:4px 7px;font-size:11px}
+.msg-role{color:var(--acid);font-size:10px;font-weight:800;margin-left:5px}
+.secret-panel canvas{display:block;width:min(100%,720px);height:auto;aspect-ratio:1;max-height:70vh;object-fit:contain}
 </style>
 </head>
 <body>
@@ -215,11 +222,14 @@ body.compact .thread{padding:5px 7px}
                 <button class="secondary" id="msg-create-group" type="button">Create group</button>
               </details>
             </div>
+            <div class="msg-side-heading">FRIENDS</div>
+            <div class="msg-inline" style="gap:6px"><input id="msg-friend-user" maxlength="20" placeholder="OXIDE username"><button class="secondary" id="msg-friend-add" type="button">Add</button></div>
+            <div id="msg-friend-list" style="display:flex;flex-direction:column;gap:5px;margin:7px 0"></div>
             <div class="msg-side-heading">YOUR CHATS</div>
             <div id="msg-chat-list"></div>
           </div>
           <div class="msg-room">
-            <div id="msg-room-title" class="msg-room-title">Choose a chat</div>
+            <div class="msg-room-heading"><div id="msg-room-title" class="msg-room-title">Choose a chat</div><button class="secondary" id="msg-rename-group" type="button" hidden>Rename group</button></div>
             <div id="msg-history" class="msg-history"><span style="color:var(--muted)">Your conversations will appear here.</span></div>
             <form id="msg-send-form" class="msg-send"><input id="msg-body" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><button class="primary" type="submit" disabled id="msg-send">Send</button></form>
           </div>
