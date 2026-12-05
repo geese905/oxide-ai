@@ -163,14 +163,24 @@ body.compact .thread{padding:5px 7px}
       </div>
       <div id="msg-app" style="display:none">
         <div class="msg-toolbar"><span id="msg-welcome"></span><button class="secondary" id="msg-logout" type="button">Log out</button></div>
-        <div class="msg-create">
-          <div class="field"><label for="msg-dm-user">Start a direct message</label><div class="msg-inline"><input id="msg-dm-user" maxlength="20" placeholder="Their username"><button class="secondary" id="msg-start-dm" type="button">Start DM</button></div></div>
-          <div class="field"><label for="msg-group-title">Create a group chat</label><input id="msg-group-title" maxlength="60" placeholder="Group name"></div>
-          <div class="field"><label for="msg-group-users">Invite usernames (comma-separated)</label><input id="msg-group-users" placeholder="alex, sam, jordan"></div>
-          <button class="secondary" id="msg-create-group" type="button">Create group</button>
-        </div>
         <div class="msg-layout">
-          <div class="msg-conversations"><strong>Chats</strong><div id="msg-chat-list"></div></div>
+          <div class="msg-conversations">
+            <div class="msg-side-heading">DIRECT MESSAGES</div>
+            <div class="msg-create">
+              <details>
+                <summary>＋ Start a direct message</summary>
+                <div class="field"><input id="msg-dm-user" maxlength="20" placeholder="Their username"><button class="primary" id="msg-start-dm" type="button" style="margin-top:7px">Open DM</button></div>
+              </details>
+              <details>
+                <summary>＋ Create a group chat</summary>
+                <div class="field"><input id="msg-group-title" maxlength="60" placeholder="Group name"></div>
+                <div class="field"><input id="msg-group-users" placeholder="Invite usernames, comma-separated"></div>
+                <button class="secondary" id="msg-create-group" type="button">Create group</button>
+              </details>
+            </div>
+            <div class="msg-side-heading">YOUR CHATS</div>
+            <div id="msg-chat-list"></div>
+          </div>
           <div class="msg-room">
             <div id="msg-room-title" class="msg-room-title">Choose a chat</div>
             <div id="msg-history" class="msg-history"><span style="color:var(--muted)">Your conversations will appear here.</span></div>
