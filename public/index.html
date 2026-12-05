@@ -21,6 +21,9 @@ button,textarea,input,select{font:inherit}button{cursor:pointer}
 .oxide-code-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 11px;background:#171b23;border-bottom:1px solid var(--line);color:var(--muted);font:700 10px ui-monospace,monospace;letter-spacing:.08em}
 .oxide-copy-code{padding:5px 10px;border:1px solid #424b5a;border-radius:6px;background:#252b36;color:#f1f3f7;font-size:11px}
 .oxide-copy-code:hover{border-color:var(--acid);color:var(--acid)}
+.oxide-code-actions{display:flex;align-items:center;gap:7px}
+.oxide-run-code{padding:5px 10px;border:1px solid var(--acid);border-radius:6px;background:#12333a;color:#b8f3fa;font-size:11px;font-weight:700}
+.oxide-run-code:hover{background:#194651}
 .content .oxide-code-block pre{margin:0;padding:13px;max-width:100%;overflow:auto;white-space:pre;background:#080a0e;border:0;border-radius:0;color:#e7edf7;line-height:1.55}
 .content .oxide-code-block code{display:block;padding:0;background:none;border-radius:0;color:inherit;font-size:12px;tab-size:2}
 .composer-area{padding:12px 20px 20px}.composer{max-width:820px;margin:auto;display:flex;gap:10px;align-items:flex-end;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.composer:focus-within{border-color:var(--accent)}#prompt{flex:1;resize:none;max-height:180px;min-height:28px;border:0;outline:0;background:transparent;color:var(--text);line-height:1.5}#prompt::placeholder{color:#777f90}.hint{max-width:820px;margin:6px auto 0;color:#727b8c;font-size:11px}
@@ -657,6 +660,7 @@ function addMessage(role, content) {
       const wrap=document.createElement("section"); wrap.className="oxide-code-block";
       const bar=document.createElement("div"); bar.className="oxide-code-bar";
       const lang=document.createElement("span"); lang.textContent=(match[1]||"code").toUpperCase();
+      const tools=document.createElement("div"); tools.className="oxide-code-actions";
       const copy=document.createElement("button"); copy.type="button"; copy.className="oxide-copy-code"; copy.textContent="Copy";
       const pre=document.createElement("pre"), code=document.createElement("code");
       code.textContent=match[2].replace(/\\n$/,""); pre.append(code);
@@ -665,7 +669,18 @@ function addMessage(role, content) {
         catch { const range=document.createRange();range.selectNodeContents(code);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);copy.textContent="Select & copy"; }
         setTimeout(()=>{copy.textContent="Copy";},1400);
       });
-      bar.append(lang,copy);wrap.append(bar,pre);body.append(wrap);last=fence.lastIndex;
+      const language=(match[1]||"").toLowerCase();
+      if(["html","htm","javascript","js","css"].includes(language)){
+        const run=document.createElement("button");run.type="button";run.className="oxide-run-code";run.textContent="▶ Run";
+        run.addEventListener("click",()=>{
+          let source=code.textContent;
+          if(language==="javascript"||language==="js") source="<!doctype html><html><head><meta charset=\"utf-8\"></head><body><script>"+source+"<\\/script></body></html>";
+          else if(language==="css") source="<!doctype html><html><head><meta charset=\"utf-8\"><style>"+source+"</style></head><body><div style=\"padding:24px;font:16px sans-serif\">CSS preview</div></body></html>";
+          openCodePreview(source,"OXIDE · AI CODE PREVIEW · "+language.toUpperCase());
+        });
+        tools.append(run);
+      }
+      tools.append(copy);bar.append(lang,tools);wrap.append(bar,pre);body.append(wrap);last=fence.lastIndex;
     }
     if(last<content.length) body.append(document.createTextNode(content.slice(last)));
   }
