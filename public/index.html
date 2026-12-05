@@ -307,7 +307,7 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>HTML / JavaScript scratchpad</h3>
       <textarea id="code-input" spellcheck="false" placeholder="Write HTML here...">&lt;h1&gt;Hello from OXIDE!&lt;/h1&gt;</textarea>
-      <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px"><button class="primary" id="run-code" type="button">Run HTML preview</button><button class="secondary" id="save-code" type="button">Save Code Lab</button><span id="code-save-note" style="color:var(--muted);font-size:12px"></span></div>
+      <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px"><button class="primary" id="run-code" type="button">Run HTML preview</button><button class="secondary" id="save-code" type="button">Save Code Lab</button><button class="secondary" id="download-code" type="button">Download HTML</button><button class="secondary" id="clear-code" type="button">Clear</button><span id="code-save-note" style="color:var(--muted);font-size:12px"></span></div>
       <iframe id="code-preview" title="Code preview" sandbox="allow-scripts" style="width:100%;height:180px;background:white;border:1px solid var(--line);border-radius:8px;margin-top:10px"></iframe>
     </section>
     <section class="secret-view" id="messaging-view">
@@ -357,8 +357,9 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
       <p style="color:var(--muted)">Create a room, invite friends with its code, and play together. All tables use fake chips only.</p>
       <div class="game-lobby">
         <div class="field"><label for="game-room-title">Room name (optional)</label><input id="game-room-title" maxlength="60" placeholder="Friday game night"></div>
+        <div class="field"><label for="game-room-password">Table password (optional)</label><input id="game-room-password" type="password" maxlength="100" autocomplete="new-password" placeholder="Leave blank for an open table"></div>
         <div class="game-actions"><button class="primary" id="game-create-blackjack" type="button">＋ Create Blackjack</button><button class="secondary" id="game-create-poker" type="button">＋ Create Poker</button></div>
-        <div class="game-join"><input id="game-room-code" maxlength="8" placeholder="Room code"><button class="secondary" id="game-join-code" type="button">Join room</button></div>
+        <div class="game-join"><input id="game-room-code" maxlength="8" placeholder="Room code"><input id="game-join-password" type="password" maxlength="100" placeholder="Table password (if needed)"><button class="secondary" id="game-join-code" type="button">Join room</button></div>
         <h4>Open tables</h4><div id="game-room-list" class="game-room-list"></div>
       </div>
       <section id="game-active-room" class="game-lobby" hidden>
@@ -406,7 +407,7 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>YouTube</h3>
       <p style="color:var(--muted)">Paste a YouTube video, Shorts, or playlist link. Playlist links load the playlist player. Access still depends on your network.</p>
-      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video or playlist URL"><button class="primary" id="youtube-load" type="button">Load</button></div>
+      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video or playlist URL"><button class="primary" id="youtube-load" type="button">Load preview</button><button class="secondary" id="youtube-open-site" type="button">Open YouTube account</button></div>
       <iframe id="youtube-frame" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
       <p id="youtube-note" style="color:var(--muted);font-size:12px"></p>
     </section>
@@ -436,10 +437,10 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
     <section class="secret-view" id="browser-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE Web Viewer</h3>
-      <p style="color:var(--muted)">This is a normal embedded web viewer, not a proxy. Some websites block embedding, and school network restrictions still apply.</p>
-      <div class="msg-inline"><input id="browser-url" type="url" placeholder="https://example.com"><button class="primary" id="browser-load" type="button">Open</button></div>
-      <iframe id="browser-frame" title="Embedded web page" sandbox="allow-forms allow-scripts allow-same-origin allow-popups" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:white"></iframe>
-      <p id="browser-note" style="color:var(--muted);font-size:12px"></p>
+      <p style="color:var(--muted)">OXIDE Browser opens pages in a normal browser tab using your browser's existing sign-in sessions. A website cannot contain a full independent browser engine, and this does not bypass network restrictions.</p>
+      <div class="msg-inline"><input id="browser-url" type="url" placeholder="https://example.com"><button class="primary" id="browser-load" type="button">Open in browser</button></div>
+      <div class="game-lobby"><strong>Quick links</strong><div class="game-actions"><button class="secondary" type="button" data-browser-url="https://www.google.com">Google</button><button class="secondary" type="button" data-browser-url="https://www.youtube.com">YouTube</button><button class="secondary" type="button" data-browser-url="https://www.tiktok.com">TikTok</button></div></div>
+      <p id="browser-note" style="color:var(--muted);font-size:12px">Pages open using the same browser profile as OXIDE. Sign in on the official site if needed.</p>
     </section>
   </section>
 </div>
@@ -724,6 +725,12 @@ document.querySelectorAll(".secret-back").forEach(btn=>btn.addEventListener("cli
 function safeHttpsUrl(value){
   try{const url=new URL(value);return url.protocol==="https:"?url:null;}catch{return null;}
 }
+$("youtube-open-site").addEventListener("click",()=>{
+  const url=safeHttpsUrl($("youtube-url").value.trim());
+  const target=url&&["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname)?url.href:"https://www.youtube.com/";
+  window.open(target,"_blank","noopener,noreferrer");
+  $("youtube-note").textContent="Opened YouTube in your normal browser profile. Sign in to the account you want to use on YouTube itself.";
+});
 $("youtube-load").addEventListener("click",()=>{
   const url=safeHttpsUrl($("youtube-url").value.trim());
   if(!url || !["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname)){
@@ -796,14 +803,36 @@ $("mp3-audio").addEventListener("ended",()=>{
   if(mp3Index+1<mp3Items.length)playMp3Item(mp3Index+1);
   else if($("mp3-repeat").checked&&mp3Items.length)playMp3Item(0);
 });
-$("browser-load").addEventListener("click",()=>{
-  const url=safeHttpsUrl($("browser-url").value.trim());
-  if(!url){$("browser-note").textContent="Enter a valid HTTPS address.";return;}
-  $("browser-frame").src=url.href;
-  $("browser-note").textContent="Some sites refuse to display inside another page. This viewer does not bypass filters.";
-});
+function openBrowserAddress(value){
+  let candidate=String(value||"").trim();
+  if(candidate&&!/^https?:\/\//i.test(candidate))candidate="https://"+candidate;
+  const url=safeHttpsUrl(candidate);
+  if(!url){$("browser-note").textContent="Enter a valid HTTPS web address.";return;}
+  $("browser-url").value=url.href;
+  window.open(url.href,"_blank","noopener,noreferrer");
+  $("browser-note").textContent="Opened "+url.hostname+" in a new browser tab. Your normal browser sign-in may be available there.";
+}
+$("browser-load").addEventListener("click",()=>openBrowserAddress($("browser-url").value));
+$("browser-url").addEventListener("keydown",event=>{if(event.key==="Enter")openBrowserAddress($("browser-url").value);});
+document.querySelectorAll("[data-browser-url]").forEach(button=>button.addEventListener("click",()=>openBrowserAddress(button.dataset.browserUrl)));
 $("run-code").addEventListener("click",()=>{
-  $("code-preview").srcdoc=$("code-input").value;
+  const source=$("code-input").value;
+  $("code-preview").srcdoc=source;
+  localStorage.setItem("oxide_code_lab_v1",source);
+  scheduleCloudSave();
+  $("code-save-note").textContent="Preview updated · draft saved";
+});
+$("download-code").addEventListener("click",()=>{
+  const blob=new Blob([$("code-input").value],{type:"text/html;charset=utf-8"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="oxide-game.html";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$("clear-code").addEventListener("click",()=>{
+  if(!confirm("Clear the Code Lab editor?"))return;
+  $("code-input").value="";$("code-preview").srcdoc="";
+  localStorage.setItem("oxide_code_lab_v1","");
+  scheduleCloudSave();$("code-save-note").textContent="Editor cleared";
 });
 function renderSavedGames(){
   const list=$("saved-games-list");if(!list)return;list.replaceChildren();
@@ -821,7 +850,7 @@ $("save-code").addEventListener("click",()=>{
   scheduleCloudSave();
 });
 const localCodeLab=localStorage.getItem("oxide_code_lab_v1");
-if(localCodeLab && !$("code-input").value.trim())$("code-input").value=localCodeLab;
+if(typeof localCodeLab==="string")$("code-input").value=localCodeLab;
 // Keep the Code Lab draft locally as it changes; signed-in accounts sync it to the cloud.
 let codeDraftTimer=null;
 $("code-input").addEventListener("input",()=>{
