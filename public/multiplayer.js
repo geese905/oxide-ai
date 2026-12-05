@@ -229,7 +229,7 @@
         : "Phase: " + room.phase + (room.turn ? " · Turn: @" + room.turn : "")
     );
 
-    const isHost = String(room.hostId) === String(currentRoom?.hostId) && String(room.hostId) !== "undefined";
+    const isHost = room.hostUsername === me;
     const hostCanStart = isHost && room.phase === "waiting" && room.players.length >= 2;
     $("game-start").hidden = !(isHost && room.phase === "waiting");
     $("game-start").disabled = !hostCanStart;
