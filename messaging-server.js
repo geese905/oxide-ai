@@ -119,7 +119,7 @@ export function attachMessaging(app) {
     try{
       const q=String(req.query.q||"").trim().toLowerCase().slice(0,20);
       if(q.length<2)return res.json({users:[]});
-      const found=await pool.query("SELECT username FROM oxide_users WHERE username LIKE $1 ESCAPE E'\\\\' AND id<>$2 ORDER BY username LIMIT 10",[q.replace(/[\\\\%_]/g,"\\\\$&")+"%",req.oxideUser.id]);
+      const found=await pool.query("SELECT username FROM oxide_users WHERE LEFT(username,LENGTH($1))=$1 AND id<>$2 ORDER BY username LIMIT 10",[q,req.oxideUser.id]);
       res.json({users:found.rows.map(x=>x.username)});
     }catch(error){next(error);}
   });
