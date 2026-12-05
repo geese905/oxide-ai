@@ -185,10 +185,15 @@ export function attachMessaging(app) {
   app.post("/api/account/audio", ...auth, express.raw({type:()=>true,limit:"15mb"}), async(req,res,next)=>{
     try{
       if(!Buffer.isBuffer(req.body)||!req.body.length)return res.status(400).json({error:"Choose an audio file to upload."});
-      const requestedMime=String(req.headers["x-audio-type"]||"audio/mpeg").slice(0,100);
-      const mime=/^audio\/[a-z0-9.+-]+$/i.test(requestedMime)?requestedMime:"audio/mpeg";
-      if(!mime.startsWith("audio/")&&!/\.mp3$/i.test(String(req.headers["x-file-name"]||"")))return res.status(415).json({error:"Only audio files are supported."});
-      const filename=decodeURIComponent(String(req.headers["x-file-name"]||"song.mp3")).replace(/[\\/\\r\\n\\0]/g,"_").slice(0,180)||"song.mp3";
+      let suppliedName="song.mp3";
+      try{suppliedName=decodeURIComponent(String(req.headers["x-file-name"]||"song.mp3"));}catch{return res.status(400).json({error:"The audio filename is invalid."});}
+      const filename=suppliedName.replace(/[\\/\\r\\n\\0]/g,"_").slice(0,180)||"song.mp3";
+      const requestedMime=String(req.headers["x-audio-type"]||"").toLowerCase().slice(0,100);
+      const extension=filename.split(".").pop().toLowerCase();
+      const allowedExtensions=new Set(["mp3","m4a","wav","ogg","aac","flac","opus","webm"]);
+      const mimeAllowed=/^audio\/[a-z0-9.+-]+$/i.test(requestedMime);
+      if(!mimeAllowed&&!allowedExtensions.has(extension))return res.status(415).json({error:"Only supported audio files are allowed."});
+      const mime=mimeAllowed?requestedMime:({mp3:"audio/mpeg",m4a:"audio/mp4",wav:"audio/wav",ogg:"audio/ogg",aac:"audio/aac",flac:"audio/flac",opus:"audio/opus",webm:"audio/webm"}[extension]||"audio/mpeg");
       const usage=await pool.query("SELECT COALESCE(SUM(file_size),0)::bigint AS bytes FROM oxide_audio_tracks WHERE user_id=$1",[req.oxideUser.id]);
       if(Number(usage.rows[0].bytes)+req.body.length>100*1024*1024)return res.status(413).json({error:"Your cloud music storage limit is 100 MB per account."});
       const made=await pool.query("INSERT INTO oxide_audio_tracks(user_id,filename,mime_type,file_data,file_size) VALUES($1,$2,$3,$4,$5) RETURNING id,filename,mime_type,file_size,created_at",[req.oxideUser.id,filename,mime,req.body,req.body.length]);
