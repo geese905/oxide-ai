@@ -73,6 +73,14 @@ async function initialize() {
     CREATE INDEX IF NOT EXISTS oxide_members_user_idx ON oxide_members(user_id,conversation_id);
     CREATE INDEX IF NOT EXISTS oxide_sessions_expiry_idx ON oxide_sessions(expires_at);
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_user_data (
+      user_id BIGINT PRIMARY KEY REFERENCES oxide_users(id) ON DELETE CASCADE,
+      data JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
   console.log("OXIDE messaging database is ready.");
 }
 const ready = initialize().catch(error => {
@@ -115,6 +123,29 @@ export function attachMessaging(app) {
     catch(error){next(error);}
   });
   app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:req.oxideUser}));
+  app.get("/api/account/data", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query("SELECT data,updated_at FROM oxide_user_data WHERE user_id=$1",[req.oxideUser.id]);
+      res.json({data:found.rows[0]?.data||null,updatedAt:found.rows[0]?.updated_at||null});
+    }catch(error){next(error);}
+  });
+  app.put("/api/account/data", ...auth, async(req,res,next)=>{
+    try{
+      const data=req.body?.data;
+      if(!data||typeof data!=="object"||Array.isArray(data))return res.status(400).json({error:"Account data must be an object."});
+      const allowed=["threads","prefs","appearance","media"];
+      const clean={};
+      for(const key of allowed)if(Object.hasOwn(data,key))clean[key]=data[key];
+      const encoded=JSON.stringify(clean);
+      if(Buffer.byteLength(encoded,"utf8")>750000)return res.status(413).json({error:"Your saved OXIDE data is too large (750 KB limit)."});
+      await pool.query(`
+        INSERT INTO oxide_user_data(user_id,data,updated_at) VALUES($1,$2::jsonb,NOW())
+        ON CONFLICT(user_id) DO UPDATE SET data=EXCLUDED.data,updated_at=NOW()
+      `,[req.oxideUser.id,encoded]);
+      res.json({ok:true,updatedAt:new Date().toISOString()});
+    }catch(error){next(error);}
+  });
+
   app.get("/api/messaging/users", ...auth, async(req,res,next)=>{
     try{
       const q=String(req.query.q||"").trim().toLowerCase().slice(0,20);
