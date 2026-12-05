@@ -29,6 +29,7 @@
     refreshTimer = setInterval(() => {
       if ($("messaging-view").classList.contains("active")) {
         refreshChats();
+        refreshFriends();
         if (activeChatId) loadMessages(activeChatId, true);
       }
     }, 8000);
@@ -185,6 +186,9 @@
       say("Group renamed.");
     }catch(error){say(error.message);}
   });
+  $("msg-friend-user").addEventListener("keydown", event => { if (event.key === "Enter") $("msg-friend-add").click(); });
+  $("msg-dm-user").addEventListener("keydown", event => { if (event.key === "Enter") createConversation("dm"); });
+  $("msg-group-title").addEventListener("keydown", event => { if (event.key === "Enter") $("msg-create-group").click(); });
   $("msg-login").addEventListener("click", () => authenticate("login"));
   $("msg-register").addEventListener("click", () => authenticate("register"));
   $("msg-password").addEventListener("keydown", event => { if (event.key === "Enter") authenticate("login"); });
