@@ -46,6 +46,7 @@
         if (checkbox.checked) discardSelection.add(index);
         else discardSelection.delete(index);
         label.classList.toggle("is-selected", checkbox.checked);
+        $("game-poker-draw").textContent = "Draw " + discardSelection.size + " replacement" + (discardSelection.size === 1 ? "" : "s");
       });
       label.append(checkbox);
     }
