@@ -109,7 +109,7 @@ export function attachMultiplayer(app) {
   app.get("/api/games/rooms", ...auth, async(req,res,next)=>{
     try {
       await ready;
-      const q=await pool.query(`SELECT r.* FROM oxide_game_rooms r JOIN oxide_game_players p ON p.room_id=r.id WHERE p.user_id=$1 AND r.status<>'closed' ORDER BY r.updated_at DESC LIMIT 30`,[req.gameUser.id]);
+      const q=await pool.query(`SELECT r.* FROM oxide_game_rooms r WHERE r.status<>'closed' AND r.state->>'phase'='waiting' ORDER BY r.updated_at DESC LIMIT 30`);
       res.json({rooms:q.rows.map(r=>safeRoom(r,req.gameUser.username))});
     } catch(e){next(e);}
   });
@@ -128,18 +128,28 @@ export function attachMultiplayer(app) {
   app.post("/api/games/rooms/:code/join", ...auth, async(req,res,next)=>{
     try{
       await ready;
-      const room=await loadRoom(req.params.code);
-      if(!room||room.status==="closed")return res.status(404).json({error:"Room not found or closed."});
-      if(!await member(room,req.gameUser.id)){
-        const state=room.state||{};
-        if(state.players.length>=6)return res.status(409).json({error:"This room is full (6 players max)."});
-        if(state.phase!=="waiting")return res.status(409).json({error:"This game has already started."});
-        state.players.push({username:req.gameUser.username,hand:[],chips:1000,status:"ready"});
-        await pool.query("INSERT INTO oxide_game_players(room_id,user_id) VALUES($1,$2)",[room.id,req.gameUser.id]);
-        await saveRoom(room,state);
+      const client=await pool.connect();
+      try{
+        await client.query("BEGIN");
+        const found=await client.query("SELECT * FROM oxide_game_rooms WHERE code=$1 FOR UPDATE",[String(req.params.code||"").toUpperCase()]);
+        if(!found.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Room not found or closed."});}
+        const room=found.rows[0];
+        if(room.status==="closed"){await client.query("ROLLBACK");return res.status(404).json({error:"Room not found or closed."});}
+        const already=await client.query("SELECT 1 FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
+        let state=room.state||{players:[],phase:"waiting"};
+        if(!already.rowCount){
+          state.players=Array.isArray(state.players)?state.players:[];
+          if(state.phase!=="waiting"){await client.query("ROLLBACK");return res.status(409).json({error:"This game has already started."});}
+          if(state.players.length>=6){await client.query("ROLLBACK");return res.status(409).json({error:"This room is full (6 players max)."});}
+          state.players.push({username:req.gameUser.username,hand:[],chips:1000,status:"ready"});
+          await client.query("INSERT INTO oxide_game_players(room_id,user_id) VALUES($1,$2)",[room.id,req.gameUser.id]);
+          await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+        }
+        await client.query("COMMIT");
         room.state=state;
-      }
-      res.json({room:safeRoom(room,req.gameUser.username)});
+        res.json({room:safeRoom(room,req.gameUser.username)});
+      }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+      finally{client.release();}
     }catch(e){next(e);}
   });
   app.get("/api/games/rooms/:code", ...auth, async(req,res,next)=>{
@@ -150,9 +160,9 @@ export function attachMultiplayer(app) {
     }catch(e){next(e);}
   });
   app.post("/api/games/rooms/:code/action", ...auth, async(req,res,next)=>{
-    const client=await pool.connect();
-    let transaction=false;
+    let client,transaction=false;
     try{
+      client=await pool.connect();
       await client.query("BEGIN");transaction=true;
       const found=await client.query("SELECT * FROM oxide_game_rooms WHERE code=$1 FOR UPDATE",[req.params.code.toUpperCase()]);
       if(!found.rowCount)return res.status(404).json({error:"Room not found."});
@@ -212,7 +222,7 @@ export function attachMultiplayer(app) {
       const updated={...room,state,status:"active"};
       res.json({room:safeRoom(updated,req.gameUser.username)});
     }catch(e){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(e);}
-    finally{if(transaction)await client.query("ROLLBACK").catch(()=>{});client.release();}
+    finally{if(transaction&&client)await client.query("ROLLBACK").catch(()=>{});if(client)client.release();}
   });
   app.post("/api/games/rooms/:code/leave", ...auth, async(req,res,next)=>{
     try{
