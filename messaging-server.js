@@ -192,16 +192,26 @@ export function attachMessaging(app) {
       if(!/^[a-z0-9_]{3,20}$/.test(username)||username===req.oxideUser.username)return res.status(400).json({error:"Enter another valid OXIDE username."});
       const target=await pool.query("SELECT id FROM oxide_users WHERE username=$1",[username]);
       if(!target.rowCount)return res.status(404).json({error:"That OXIDE user was not found."});
-      const other=await pool.query("SELECT id,status FROM oxide_friend_requests WHERE sender_id=$1 AND receiver_id=$2 OR sender_id=$2 AND receiver_id=$1",[req.oxideUser.id,target.rows[0].id]);
+      const targetId=target.rows[0].id;
+      const other=await pool.query(
+        "SELECT id,sender_id,receiver_id,status FROM oxide_friend_requests WHERE (sender_id=$1 AND receiver_id=$2) OR (sender_id=$2 AND receiver_id=$1) ORDER BY CASE WHEN status='accepted' THEN 0 WHEN status='pending' THEN 1 ELSE 2 END,created_at DESC LIMIT 1",
+        [req.oxideUser.id,targetId]
+      );
       if(other.rowCount){
         const item=other.rows[0];
         if(item.status==="accepted")return res.json({ok:true,message:"You are already friends."});
-        if(item.status==="pending")return res.status(409).json({error:"A friend request is already pending."});
+        if(item.status==="pending"){
+          if(String(item.sender_id)!==String(req.oxideUser.id)){
+            await pool.query("UPDATE oxide_friend_requests SET status='accepted' WHERE id=$1",[item.id]);
+            return res.json({ok:true,message:"Friend request accepted. You are now friends."});
+          }
+          return res.status(409).json({error:"Your friend request is already pending."});
+        }
       }
       await pool.query(`
         INSERT INTO oxide_friend_requests(sender_id,receiver_id,status) VALUES($1,$2,'pending')
         ON CONFLICT(sender_id,receiver_id) DO UPDATE SET status='pending',created_at=NOW()
-      `,[req.oxideUser.id,target.rows[0].id]);
+      `,[req.oxideUser.id,targetId]);
       res.status(201).json({ok:true,message:"Friend request sent."});
     }catch(error){next(error);}
   });
