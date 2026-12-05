@@ -58,6 +58,27 @@ body.compact .thread{padding:5px 7px}
 .msg-bubble small{display:block;color:var(--muted);font-size:10px;margin-bottom:3px}
 .msg-send{margin-top:8px}.msg-feedback{color:#fca5a5;font-size:12px;min-height:18px}
 @media(max-width:540px){.msg-layout{grid-template-columns:1fr}.msg-conversations{max-height:130px;overflow:auto}.msg-history{max-height:220px}}
+
+/* Discord-inspired full-screen messages workspace */
+.secret-backdrop:has(#messaging-view.active){padding:0}
+.secret-panel:has(#messaging-view.active){width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;display:flex;flex-direction:column}
+.secret-panel:has(#messaging-view.active)>p,.secret-panel:has(#messaging-view.active)>.secret-grid{display:none}
+#messaging-view.active{display:flex;flex-direction:column;flex:1;min-height:0;margin:0}
+#messaging-view>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+#msg-app{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+.msg-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:0;min-height:0;flex:1;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#101217}
+.msg-conversations{min-width:0;padding:14px;background:#151820;border-right:1px solid var(--line);overflow:auto}
+.msg-room{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 18px 14px}
+.msg-room-title{font-weight:750;border-bottom:1px solid var(--line);padding:17px 2px;min-height:58px}
+.msg-history{flex:1;min-height:150px;max-height:none;overflow:auto;padding:16px 2px;display:flex;flex-direction:column;gap:12px}
+.msg-chat-item{padding:10px;background:transparent;border-color:transparent}
+.msg-chat-item:hover,.msg-chat-item.active{background:#242a35;border-color:#343c4b}
+.msg-create{padding:10px;margin:8px 0 14px;background:#101217;border:1px solid var(--line);border-radius:9px}
+.msg-create details+details{margin-top:8px}.msg-create summary{cursor:pointer;color:var(--muted);font-size:12px;font-weight:700}
+.msg-create .field{margin:8px 0}.msg-create input{width:100%;min-width:0;padding:8px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:7px}
+.msg-toolbar{padding:8px 2px;border-bottom:1px solid var(--line)}
+@media(max-width:650px){.msg-layout{grid-template-columns:1fr;grid-template-rows:minmax(130px,34%) minmax(0,1fr)}.msg-conversations{border-right:0;border-bottom:1px solid var(--line)}.secret-panel:has(#messaging-view.active){padding:10px}}
+
 </style>
 </head>
 <body>
