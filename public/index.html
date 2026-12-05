@@ -17,6 +17,12 @@ button,textarea,input,select{font:inherit}button{cursor:pointer}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}.topbar{height:58px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#0c0d10eF}.status{display:flex;align-items:center;gap:9px;color:var(--muted);font:12px monospace}.dot{width:8px;height:8px;border-radius:50%;background:#e05a2b}.dot.live{background:#22c55e}.dot.bad{background:#ef4444}.mobile-toggle{display:none}
 .messages{flex:1;overflow:auto;padding:28px 20px;display:flex;flex-direction:column;gap:20px}.hero{max-width:680px;margin:auto;text-align:center}.hero h1{font-size:36px;letter-spacing:.15em;margin:0 0 8px}.hero h1 span{color:var(--accent)}.hero p{color:var(--muted);margin:0 0 24px}.prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.prompt{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;text-align:left}.prompt:hover{border-color:var(--accent)}
 .msg{max-width:820px;width:100%;margin:auto;display:flex;gap:13px}.avatar{width:32px;height:32px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;font:700 11px monospace;background:var(--panel2);border:1px solid var(--line)}.msg.assistant .avatar{color:var(--accent);background:#e05a2b20;border-color:#e05a2b66}.content{min-width:0;flex:1;padding-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}.content pre{white-space:pre;overflow:auto;background:#08090c;padding:12px;border:1px solid var(--line);border-radius:8px}.content code{font-family:ui-monospace,monospace;background:var(--panel2);padding:2px 4px;border-radius:4px}
+.oxide-code-block{margin:12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#080a0e;min-width:0}
+.oxide-code-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 11px;background:#171b23;border-bottom:1px solid var(--line);color:var(--muted);font:700 10px ui-monospace,monospace;letter-spacing:.08em}
+.oxide-copy-code{padding:5px 10px;border:1px solid #424b5a;border-radius:6px;background:#252b36;color:#f1f3f7;font-size:11px}
+.oxide-copy-code:hover{border-color:var(--acid);color:var(--acid)}
+.content .oxide-code-block pre{margin:0;padding:13px;max-width:100%;overflow:auto;white-space:pre;background:#080a0e;border:0;border-radius:0;color:#e7edf7;line-height:1.55}
+.content .oxide-code-block code{display:block;padding:0;background:none;border-radius:0;color:inherit;font-size:12px;tab-size:2}
 .composer-area{padding:12px 20px 20px}.composer{max-width:820px;margin:auto;display:flex;gap:10px;align-items:flex-end;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.composer:focus-within{border-color:var(--accent)}#prompt{flex:1;resize:none;max-height:180px;min-height:28px;border:0;outline:0;background:transparent;color:var(--text);line-height:1.5}#prompt::placeholder{color:#777f90}.hint{max-width:820px;margin:6px auto 0;color:#727b8c;font-size:11px}
 .backdrop{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:18px;z-index:10}.backdrop.open{display:grid}.modal{width:min(480px,100%);background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:22px}.modal h2{margin:0 0 5px;font-size:19px}.modal p{margin:0 0 18px;color:var(--muted);font-size:13px}.field{margin:13px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.notice{max-width:820px;margin:0 auto;color:#fca5a5;font-size:13px}
 
@@ -327,7 +333,7 @@ body.phone-mode .network-indicators{gap:7px}
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>HTML / JavaScript scratchpad</h3>
       <textarea id="code-input" spellcheck="false" placeholder="Write HTML here...">&lt;h1&gt;Hello from OXIDE!&lt;/h1&gt;</textarea>
-      <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px"><button class="primary" id="run-code" type="button">Run HTML preview</button><button class="secondary" id="save-code" type="button">Save Code Lab</button><button class="secondary" id="download-code" type="button">Download HTML</button><button class="secondary" id="clear-code" type="button">Clear</button><span id="code-save-note" style="color:var(--muted);font-size:12px"></span></div>
+      <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px"><button class="primary" id="run-code" type="button">Run HTML preview</button><button class="secondary" id="save-code" type="button">Save Code Lab</button><button class="secondary" id="download-code" type="button">Download HTML</button><button class="secondary" id="copy-code" type="button">Copy code</button><button class="secondary" id="clear-code" type="button">Clear</button><span id="code-save-note" style="color:var(--muted);font-size:12px"></span></div>
       <iframe id="code-preview" title="Code preview" sandbox="allow-scripts" style="width:100%;height:180px;background:white;border:1px solid var(--line);border-radius:8px;margin-top:10px"></iframe>
     </section>
     <section class="secret-view" id="messaging-view">
@@ -640,7 +646,29 @@ function renderThreads() {
 function addMessage(role, content) {
   const row=document.createElement("article"); row.className="msg "+role;
   const avatar=document.createElement("div"); avatar.className="avatar"; avatar.textContent=role==="user"?"YOU":"OX";
-  const body=document.createElement("div"); body.className="content"; body.textContent=content;
+  const body=document.createElement("div"); body.className="content";
+  if(role!=="assistant" || !content.includes("```")) {
+    body.textContent=content;
+  } else {
+    const fence=/```([a-zA-Z0-9_+.-]*)\\s*\\n([\\s\\S]*?)```/g;
+    let last=0, match;
+    while((match=fence.exec(content))) {
+      if(match.index>last) body.append(document.createTextNode(content.slice(last,match.index)));
+      const wrap=document.createElement("section"); wrap.className="oxide-code-block";
+      const bar=document.createElement("div"); bar.className="oxide-code-bar";
+      const lang=document.createElement("span"); lang.textContent=(match[1]||"code").toUpperCase();
+      const copy=document.createElement("button"); copy.type="button"; copy.className="oxide-copy-code"; copy.textContent="Copy";
+      const pre=document.createElement("pre"), code=document.createElement("code");
+      code.textContent=match[2].replace(/\\n$/,""); pre.append(code);
+      copy.addEventListener("click",async()=>{
+        try { await navigator.clipboard.writeText(code.textContent); copy.textContent="Copied!"; }
+        catch { const range=document.createRange();range.selectNodeContents(code);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);copy.textContent="Select & copy"; }
+        setTimeout(()=>{copy.textContent="Copy";},1400);
+      });
+      bar.append(lang,copy);wrap.append(bar,pre);body.append(wrap);last=fence.lastIndex;
+    }
+    if(last<content.length) body.append(document.createTextNode(content.slice(last)));
+  }
   row.append(avatar,body); messagesEl.append(row); messagesEl.scrollTop=messagesEl.scrollHeight;
 }
 function renderMessages() {
@@ -942,7 +970,13 @@ document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&$("code-preview-overlay").classList.contains("open"))closeCodePreview();
 });
 $("download-code").addEventListener("click",()=>{
-  const blob=new Blob([$("code-input").value],{type:"text/html;charset=utf-8"});
+  const blob=new Blob([$("code-input").value],{type:"text/html;
+$("copy-code").addEventListener("click",async()=>{
+  const button=$("copy-code");
+  try{await navigator.clipboard.writeText($("code-input").value);button.textContent="Copied!";}
+  catch{ $("code-input").focus();$("code-input").select();button.textContent="Select & copy";}
+  setTimeout(()=>button.textContent="Copy code",1400);
+});charset=utf-8"});
   const url=URL.createObjectURL(blob),link=document.createElement("a");
   link.href=url;link.download="oxide-game.html";link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
