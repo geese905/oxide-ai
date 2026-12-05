@@ -140,6 +140,56 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
 .game-playing-card{display:inline-flex;align-items:center;gap:3px;padding:9px 12px;background:#f7f7f7;color:#111;border-radius:6px;font-weight:700}
 .game-playing-card input{accent-color:#087f9f}
 .game-dealer{font-weight:700;margin:10px 0}
+
+/* OXIDE casino tables */
+.game-table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.game-table-toolbar h3{margin:0}
+.game-table-subtitle{margin:4px 0;color:var(--muted);font-size:12px}
+.game-table-badges{display:flex;gap:8px;flex-wrap:wrap}
+.game-pot,.game-phase{border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:11px;font-weight:800;letter-spacing:.04em}
+.game-pot{color:var(--acid)}
+.game-phase{color:var(--muted)}
+.game-table{position:relative;margin:16px 0;padding:13px;border-radius:48% / 34%;background:linear-gradient(145deg,#2b1710,#100b09 48%,#3a2115);box-shadow:inset 0 0 0 2px #7a5132,inset 0 0 0 7px #20130e,0 16px 38px #0009;min-height:390px}
+.game-table-felt{position:relative;min-height:365px;overflow:hidden;border:3px solid #b38a53;border-radius:48% / 34%;background:radial-gradient(ellipse at 50% 40%,#17664b 0%,#0b4937 52%,#073426 100%);box-shadow:inset 0 0 35px #001b12aa,inset 0 0 0 5px #073222;padding:20px 22px 24px}
+.poker-table .game-table-felt{background:radial-gradient(ellipse at 50% 40%,#17615e 0%,#0d4948 55%,#073434 100%)}
+.game-table-brand{display:flex;align-items:center;justify-content:center;gap:9px;color:#e7d6ae;font-weight:900;letter-spacing:.28em;font-size:13px;text-shadow:0 2px 5px #0008}
+.game-table-brand span{font-size:8px;letter-spacing:.16em;color:#c5b68d;font-weight:700}
+.game-dealer-area{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;margin:15px auto 8px}
+.game-seat-caption{font-size:9px;font-weight:900;letter-spacing:.2em;color:#d5c49d}
+.game-dealer{display:flex;justify-content:center;min-height:82px}
+.game-player-list.table-seats{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px auto 0;max-width:900px}
+.game-player.table-seat{min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 7px;border:1px solid #d8c59b55;border-radius:12px;background:#071f18b8;backdrop-filter:blur(4px);text-align:center;color:#fff}
+.game-player.table-seat.is-turn{border-color:#c9f36b;box-shadow:0 0 0 1px #c9f36b66,0 0 18px #c9f36b22}
+.game-player.table-seat.is-you{background:#08291fdf}
+.game-seat-name{font-size:12px;font-weight:850;overflow-wrap:anywhere}
+.game-seat-meta{font-size:10px;color:#d5d7c8}
+.game-seat-chips{font-size:10px;color:#d5e6bd;border:1px solid #d7e3c366;border-radius:999px;padding:3px 7px}
+.game-cards{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:6px 0 2px}
+.game-playing-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:0;width:43px;height:62px;padding:5px 4px;background:linear-gradient(145deg,#fff,#e9e8df);border:1px solid #d0cfc6;border-radius:6px;color:#171717;font-weight:900;box-shadow:0 3px 6px #0007;font-size:16px;line-height:1}
+.game-playing-card.red-card{color:#c32635}
+.game-playing-card.black-card{color:#171717}
+.game-card-corner{align-self:flex-start;font-size:11px}
+.game-card-suit{font-size:19px}
+.game-playing-card input{position:absolute;opacity:0;pointer-events:none}
+.game-playing-card.is-selected{transform:translateY(-7px);outline:2px solid #c9f36b;box-shadow:0 7px 12px #0009}
+.game-card-back{width:43px;height:62px;border:2px solid #f0e2c5;border-radius:6px;background:repeating-linear-gradient(45deg,#193f72 0 4px,#e9e2d2 4px 6px);box-shadow:0 3px 6px #0007}
+.game-table-center-mark{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);color:#d5c49d18;font-weight:900;letter-spacing:.3em;font-size:clamp(14px,3vw,28px);pointer-events:none;white-space:nowrap}
+.game-status-line{min-height:22px;text-align:center;font-size:13px;font-weight:700;color:var(--text)}
+.game-table-controls{display:flex;flex-direction:column;align-items:center;gap:5px}
+.game-table-controls .game-actions{justify-content:center}
+.game-table-controls .game-actions p{width:100%;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:650px){
+ .game-table{padding:8px;min-height:420px;border-radius:30px}
+ .game-table-felt{min-height:400px;border-radius:24px;padding:15px 8px}
+ .game-player-list.table-seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .game-player.table-seat{padding:7px 4px}
+ .game-playing-card{width:37px;height:54px;font-size:14px}
+ .game-card-suit{font-size:16px}
+ .game-card-back{width:37px;height:54px}
+ .game-table-brand{font-size:11px;letter-spacing:.16em}
+}
+@media(max-width:380px){.game-player-list.table-seats{grid-template-columns:1fr 1fr}.game-table-brand span{display:none}}
+
 </style>
 </head>
 <body>
@@ -309,17 +359,31 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
         <div class="field"><label for="game-room-title">Room name (optional)</label><input id="game-room-title" maxlength="60" placeholder="Friday game night"></div>
         <div class="game-actions"><button class="primary" id="game-create-blackjack" type="button">＋ Create Blackjack</button><button class="secondary" id="game-create-poker" type="button">＋ Create Poker</button></div>
         <div class="game-join"><input id="game-room-code" maxlength="8" placeholder="Room code"><button class="secondary" id="game-join-code" type="button">Join room</button></div>
-        <h4>My rooms</h4><div id="game-room-list" class="game-room-list"></div>
+        <h4>Open tables</h4><div id="game-room-list" class="game-room-list"></div>
       </div>
       <section id="game-active-room" class="game-lobby" hidden>
-        <h3 id="game-room-heading">Game room</h3>
-        <div id="game-player-list" class="game-player-list"></div>
-        <div id="game-dealer" class="game-dealer"></div>
-        <p id="game-status" role="status"></p>
-        <button class="primary" id="game-start" type="button" hidden>Start game (host)</button>
-        <div id="game-blackjack-actions" class="game-actions" hidden><button class="primary" id="game-hit" type="button">Hit</button><button class="secondary" id="game-stand" type="button">Stand</button></div>
-        <div id="game-poker-actions" class="game-actions" hidden><p>Select the cards to discard, then draw replacements.</p><button class="primary" id="game-poker-draw" type="button">Draw selected cards</button></div>
-        <div class="game-actions"><button class="secondary" id="game-copy-code" type="button">Copy invite code</button><button class="secondary" id="game-leave" type="button">Leave room</button></div>
+        <div class="game-table-toolbar">
+          <div><h3 id="game-room-heading">Game room</h3><p class="game-table-subtitle">Private table · Invite friends with the room code</p></div>
+          <div class="game-table-badges"><span id="game-pot" class="game-pot">Pot: 0 chips</span><span id="game-phase" class="game-phase">Waiting</span></div>
+        </div>
+        <div id="game-table" class="game-table blackjack-table" aria-label="Multiplayer card table">
+          <div class="game-table-felt">
+            <div class="game-table-brand">O X I D E <span>PRIVATE CARD ROOM</span></div>
+            <div class="game-dealer-area">
+              <div class="game-seat-caption">DEALER</div>
+              <div id="game-dealer" class="game-dealer"><div id="game-dealer-cards" class="game-cards"></div></div>
+            </div>
+            <div id="game-player-list" class="game-player-list table-seats"></div>
+            <div class="game-table-center-mark">OXIDE CARD ROOM</div>
+          </div>
+        </div>
+        <p id="game-status" class="game-status-line" role="status"></p>
+        <div class="game-table-controls">
+          <button class="primary" id="game-start" type="button" hidden>Deal cards</button>
+          <div id="game-blackjack-actions" class="game-actions" hidden><button class="primary" id="game-hit" type="button">Hit</button><button class="secondary" id="game-stand" type="button">Stand</button></div>
+          <div id="game-poker-actions" class="game-actions" hidden><p>Select cards to discard, then draw replacements.</p><button class="primary" id="game-poker-draw" type="button">Draw selected cards</button></div>
+          <div class="game-actions"><button class="secondary" id="game-copy-code" type="button">Copy invite code</button><button class="secondary" id="game-leave" type="button">Leave table</button></div>
+        </div>
       </section>
       <h3>Community Game Engine</h3>
       <p style="color:var(--muted)">Publish an HTML game from Code Lab so other OXIDE users can play it. Games run in a sandboxed preview.</p>
