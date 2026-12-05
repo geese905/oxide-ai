@@ -190,6 +190,19 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
 }
 @media(max-width:380px){.game-player-list.table-seats{grid-template-columns:1fr 1fr}.game-table-brand span{display:none}}
 
+
+/* Live connection indicators in the top-right corner */
+.network-indicators{display:flex;align-items:center;gap:12px;color:var(--muted);font:11px/1.2 ui-monospace,monospace;white-space:nowrap}
+.network-item{display:flex;align-items:center;gap:6px}
+.network-bars{height:16px;display:flex;align-items:flex-end;gap:2px}
+.network-bars i{display:block;width:3px;border-radius:2px;background:var(--line);height:5px}
+.network-bars i:nth-child(2){height:8px}.network-bars i:nth-child(3){height:11px}.network-bars i:nth-child(4){height:14px}
+.network-bars[data-level="1"] i:nth-child(-n+1),.network-bars[data-level="2"] i:nth-child(-n+2),.network-bars[data-level="3"] i:nth-child(-n+3),.network-bars[data-level="4"] i{background:#22c55e}
+.network-bars[data-level="1"] i:nth-child(1){background:#ef4444}.network-bars[data-level="2"] i:nth-child(-n+2){background:#eab308}
+.network-bars[data-level="0"] i{background:#ef4444}
+.network-ping{min-width:48px;text-align:right}.network-ping.good{color:#22c55e}.network-ping.mid{color:#eab308}.network-ping.bad{color:#ef4444}
+@media(max-width:520px){.network-indicators{gap:7px;font-size:10px}.network-item{gap:4px}.network-label{display:none}}
+body.phone-mode .network-indicators{gap:7px}
 </style>
 </head>
 <body>
@@ -203,7 +216,7 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
 <main class="main">
   <header class="topbar">
     <div class="top-left"><button class="mobile-toggle" id="mobile-toggle" aria-label="Open menu">☰</button><div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Checking Groq…</span></div></div>
-    <div style="display:flex;align-items:center;gap:10px"><button class="secondary" id="account-open" type="button">Sign in</button><div class="status">OXIDE v6.4.1</div></div>
+    <div style="display:flex;align-items:center;gap:12px"><div class="network-indicators" aria-label="Network connection status"><div class="network-item" title="Measured response time to OXIDE"><span class="network-label">PING</span><span id="network-ping" class="network-ping">-- ms</span></div><div class="network-item" title="Estimated network quality; browsers do not expose exact Wi-Fi signal strength"><span class="network-label">NET</span><span class="network-bars" id="network-bars" data-level="0" aria-label="Network quality unavailable"><i></i><i></i><i></i><i></i></span></div></div><button class="secondary" id="account-open" type="button">Sign in</button><div class="status">OXIDE v6.4.1</div></div>
   </header>
   <section class="messages" id="messages"></section>
   <div class="composer-area">
@@ -640,6 +653,41 @@ async function checkStatus(){
     label.title=error.message;
   }
 }
+async function updateNetworkIndicators(){
+  const ping=$("network-ping"),bars=$("network-bars");
+  if(!ping||!bars)return;
+  const started=performance.now();
+  try{
+    const response=await fetch("/api/status",{method:"GET",cache:"no-store",credentials:"same-origin"});
+    if(!response.ok)throw new Error("Network request failed");
+    const elapsed=Math.round(performance.now()-started);
+    ping.textContent=elapsed+" ms";
+    ping.classList.toggle("good",elapsed<120);
+    ping.classList.toggle("mid",elapsed>=120&&elapsed<300);
+    ping.classList.toggle("bad",elapsed>=300);
+    const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    let level;
+    if(connection){
+      const type=String(connection.effectiveType||"").toLowerCase();
+      const down=Number(connection.downlink)||0;
+      const rtt=Number(connection.rtt)||elapsed;
+      level=(type==="slow-2g"||type==="2g"||down<0.2||rtt>1000)?1:
+        (type==="3g"||down<0.7||rtt>500)?2:
+        (down<2||rtt>250)?3:4;
+    }else level=elapsed<100?4:elapsed<250?3:elapsed<600?2:1;
+    bars.dataset.level=String(level);
+    bars.setAttribute("aria-label","Estimated network quality "+level+" of 4");
+    bars.title="Estimated network quality: "+level+"/4 (not actual Wi-Fi radio signal)";
+  }catch(error){
+    ping.textContent="Offline";
+    ping.classList.remove("good","mid");ping.classList.add("bad");
+    bars.dataset.level="0";bars.setAttribute("aria-label","Network unavailable");
+    bars.title="Could not reach OXIDE";
+  }
+}
+const networkConnection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+if(networkConnection)networkConnection.addEventListener?.("change",updateNetworkIndicators);
+setInterval(updateNetworkIndicators,15000);
 async function sendMessage(text) {
   if (busy || !text.trim()) return;
   if (!activeThread()) newThread();
@@ -919,7 +967,7 @@ if(typeof mediaPrefs.browserUrl==="string")$("browser-url").value=mediaPrefs.bro
     scheduleCloudSave();
   });
 });
-applyAppearance();renderAll();renderSavedGames();checkStatus();initAccount();
+applyAppearance();renderAll();renderSavedGames();checkStatus();updateNetworkIndicators();initAccount();
 </script>
 <div id="oxide-version" aria-label="OXIDE version 6.4.1" style="position:fixed;right:12px;bottom:10px;z-index:20;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font:11px/1.2 monospace;opacity:.8;pointer-events:none">OXIDE v6.4.1</div>
 <script src="/messaging.js?v=6.4.1" defer></script>
