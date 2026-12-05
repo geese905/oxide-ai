@@ -140,9 +140,10 @@ export function attachMessaging(app) {
     }catch(error){next(error);}
   });
   app.post("/api/messaging/conversations", ...auth, async(req,res,next)=>{
-    const client=await pool.connect();
+    let client;
     let transaction=false;
     try{
+      client=await pool.connect();
       const kind=req.body?.kind==="group"?"group":"dm";
       const names=[...new Set((Array.isArray(req.body?.usernames)?req.body.usernames:[]).map(v=>String(v).trim().toLowerCase()).filter(v=>/^[a-z0-9_]{3,20}$/.test(v)))].filter(v=>v!==req.oxideUser.username);
       if(!names.length)return res.status(400).json({error:"Enter at least one other valid username."});
@@ -167,7 +168,7 @@ export function attachMessaging(app) {
       await client.query("COMMIT");transaction=false;
       res.status(201).json({id:made.rows[0].id});
     }catch(error){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(error);}
-    finally{client.release();}
+    finally{if(client)client.release();}
   });
   app.get("/api/messaging/conversations/:id/messages", ...auth, async(req,res,next)=>{
     try{
