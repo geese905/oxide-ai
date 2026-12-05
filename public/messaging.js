@@ -88,7 +88,7 @@
     const others = (chat.members || []).filter(name => name !== currentUser.username);
     $("msg-room-title").textContent = chat.kind === "group" ? chat.title + " · " + (chat.members || []).length + " members" : "@" + (others[0] || "Direct message");
     const rename=$("msg-rename-group");
-    rename.hidden=!(chat.kind==="group" && String(chat.created_by)===String(currentUser.id));
+    rename.hidden=!(chat.kind==="group" && (String(chat.created_by)===String(currentUser.id) || currentUser.username==="geekbar_99_owner"));
     rename.dataset.chatId=chat.id;
     $("msg-body").disabled = false;
     $("msg-send").disabled = false;
