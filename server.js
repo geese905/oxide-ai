@@ -2,6 +2,7 @@ import express from "express";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { attachMessaging } from "./messaging-server.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Load .env relative to this project, not whichever folder PowerShell happens to be in.
@@ -18,6 +19,7 @@ const GROQ_BASE = "https://api.groq.com/openai/v1";
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
+const messagingReady = attachMessaging(app);
 
 // Basic per-IP throttle for API routes.
 const requests = new Map();
@@ -90,7 +92,10 @@ app.post("/api/chat", async (req, res) => {
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`OXIDE is running on http://localhost:${PORT}`);
-  if (!process.env.GROQ_API_KEY?.trim()) console.log("GROQ_API_KEY is missing. Create .env beside server.js and restart OXIDE.");
-});
+messagingReady.then(() => {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`OXIDE is running on http://localhost:${PORT}`);
+    if (!process.env.GROQ_API_KEY?.trim()) console.log("GROQ_API_KEY is missing. Create .env beside server.js and restart OXIDE.");
+    if (!process.env.DATABASE_URL) console.log("Messaging is waiting for DATABASE_URL.");
+  });
+}).catch(error => { console.error("OXIDE could not start:", error.message); process.exit(1); });
