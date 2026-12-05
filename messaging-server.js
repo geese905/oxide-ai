@@ -73,6 +73,18 @@ async function initialize() {
     CREATE INDEX IF NOT EXISTS oxide_members_user_idx ON oxide_members(user_id,conversation_id);
     CREATE INDEX IF NOT EXISTS oxide_sessions_expiry_idx ON oxide_sessions(expires_at);
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_friend_requests (
+      id BIGSERIAL PRIMARY KEY,
+      sender_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      receiver_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(sender_id,receiver_id),
+      CHECK(sender_id <> receiver_id)
+    );
+    CREATE INDEX IF NOT EXISTS oxide_friend_requests_receiver_idx ON oxide_friend_requests(receiver_id,status);
+  `);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS oxide_user_data (
@@ -154,6 +166,50 @@ export function attachMessaging(app) {
       res.json({users:found.rows.map(x=>x.username)});
     }catch(error){next(error);}
   });
+  app.get("/api/messaging/friends", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query(`
+        SELECT f.id,f.status,f.created_at,
+          CASE WHEN f.sender_id=$1 THEN 'outgoing' ELSE 'incoming' END AS direction,
+          CASE WHEN f.sender_id=$1 THEN receiver.username ELSE sender.username END AS username
+        FROM oxide_friend_requests f
+        JOIN oxide_users sender ON sender.id=f.sender_id
+        JOIN oxide_users receiver ON receiver.id=f.receiver_id
+        WHERE (f.sender_id=$1 OR f.receiver_id=$1) AND f.status IN ('pending','accepted')
+        ORDER BY f.created_at DESC
+      `,[req.oxideUser.id]);
+      res.json({friends:found.rows});
+    }catch(error){next(error);}
+  });
+  app.post("/api/messaging/friends/request", ...auth, async(req,res,next)=>{
+    try{
+      const username=String(req.body?.username||"").trim().toLowerCase();
+      if(!/^[a-z0-9_]{3,20}$/.test(username)||username===req.oxideUser.username)return res.status(400).json({error:"Enter another valid OXIDE username."});
+      const target=await pool.query("SELECT id FROM oxide_users WHERE username=$1",[username]);
+      if(!target.rowCount)return res.status(404).json({error:"That OXIDE user was not found."});
+      const other=await pool.query("SELECT id,status FROM oxide_friend_requests WHERE sender_id=$1 AND receiver_id=$2 OR sender_id=$2 AND receiver_id=$1",[req.oxideUser.id,target.rows[0].id]);
+      if(other.rowCount){
+        const item=other.rows[0];
+        if(item.status==="accepted")return res.json({ok:true,message:"You are already friends."});
+        if(item.status==="pending")return res.status(409).json({error:"A friend request is already pending."});
+      }
+      await pool.query(`
+        INSERT INTO oxide_friend_requests(sender_id,receiver_id,status) VALUES($1,$2,'pending')
+        ON CONFLICT(sender_id,receiver_id) DO UPDATE SET status='pending',created_at=NOW()
+      `,[req.oxideUser.id,target.rows[0].id]);
+      res.status(201).json({ok:true,message:"Friend request sent."});
+    }catch(error){next(error);}
+  });
+  app.post("/api/messaging/friends/:id/respond", ...auth, async(req,res,next)=>{
+    try{
+      const id=Number(req.params.id),action=req.body?.action;
+      if(!Number.isSafeInteger(id)||id<1||!["accept","reject"].includes(action))return res.status(400).json({error:"Invalid friend request action."});
+      const status=action==="accept"?"accepted":"rejected";
+      const updated=await pool.query("UPDATE oxide_friend_requests SET status=$1 WHERE id=$2 AND receiver_id=$3 AND status='pending' RETURNING id",[status,id,req.oxideUser.id]);
+      if(!updated.rowCount)return res.status(404).json({error:"Pending friend request not found."});
+      res.json({ok:true});
+    }catch(error){next(error);}
+  });
   app.get("/api/messaging/conversations", ...auth, async(req,res,next)=>{
     try{
       const found=await pool.query(`
@@ -200,6 +256,15 @@ export function attachMessaging(app) {
       res.status(201).json({id:made.rows[0].id});
     }catch(error){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(error);}
     finally{if(client)client.release();}
+  });
+  app.patch("/api/messaging/conversations/:id", ...auth, async(req,res,next)=>{
+    try{
+      const id=Number(req.params.id),title=String(req.body?.title||"").trim().slice(0,60);
+      if(!Number.isSafeInteger(id)||id<1||!title)return res.status(400).json({error:"Enter a group name up to 60 characters."});
+      const updated=await pool.query("UPDATE oxide_conversations SET title=$1 WHERE id=$2 AND kind='group' AND created_by=$3 RETURNING id,title",[title,id,req.oxideUser.id]);
+      if(!updated.rowCount)return res.status(403).json({error:"Only the person who created this group can rename it."});
+      res.json({conversation:updated.rows[0]});
+    }catch(error){next(error);}
   });
   app.get("/api/messaging/conversations/:id/messages", ...auth, async(req,res,next)=>{
     try{
