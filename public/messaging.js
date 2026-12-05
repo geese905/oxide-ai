@@ -92,7 +92,7 @@
     rename.hidden=!(chat.kind==="group" && (String(chat.created_by)===String(currentUser.id) || currentUser.role==="owner" || currentUser.role==="admin"));
     rename.dataset.chatId=chat.id;
     const addMembers=$("msg-add-group-members");
-    if(addMembers){addMembers.hidden=chat.kind!=="group";addMembers.dataset.chatId=chat.id;}
+    if(addMembers){addMembers.dataset.chatId=chat.id;$("msg-add-group-controls").hidden=chat.kind!=="group";}
     $("msg-body").disabled = false;
     $("msg-send").disabled = false;
     await refreshChats();
