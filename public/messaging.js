@@ -24,6 +24,7 @@
     $("msg-welcome").textContent = "Signed in as @" + user.username;
     say("You're signed in. Start a DM or create a group.");
     refreshChats();
+    refreshFriends();
     clearInterval(refreshTimer);
     refreshTimer = setInterval(() => {
       if ($("messaging-view").classList.contains("active")) {
@@ -73,6 +74,7 @@
         const others = (chat.members || []).filter(name => name !== currentUser.username);
         const label = chat.kind === "group" ? "▣ " + chat.title : "@"+(others[0] || "direct message");
         button.textContent = label + (chat.last_message ? "\n" + chat.last_message.slice(0,42) : "");
+        if(chat.kind==="group" && String(chat.created_by)===String(currentUser.id))button.title="You created this group";
         button.addEventListener("click", () => openChat(chat));
         list.append(button);
       }
@@ -85,6 +87,9 @@
     activeChatId = chat.id;
     const others = (chat.members || []).filter(name => name !== currentUser.username);
     $("msg-room-title").textContent = chat.kind === "group" ? chat.title + " · " + (chat.members || []).length + " members" : "@" + (others[0] || "Direct message");
+    const rename=$("msg-rename-group");
+    rename.hidden=!(chat.kind==="group" && String(chat.created_by)===String(currentUser.id));
+    rename.dataset.chatId=chat.id;
     $("msg-body").disabled = false;
     $("msg-send").disabled = false;
     await refreshChats();
@@ -108,7 +113,7 @@
         bubble.className = "msg-bubble" + (message.username === currentUser.username ? " mine" : "");
         const meta = document.createElement("small");
         const date = new Date(message.created_at);
-        meta.textContent = "@" + message.username + " · " + date.toLocaleString();
+        meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : "") + " · " + date.toLocaleString();
         const content = document.createElement("div");
         content.textContent = message.body;
         bubble.append(meta, content);
@@ -139,6 +144,47 @@
       say(kind === "group" ? "Group chat created." : "Direct message opened.");
     } catch (error) { say(error.message); }
   }
+  async function refreshFriends(){
+    try{
+      const data=await api("/api/messaging/friends");
+      const list=$("msg-friend-list");list.replaceChildren();
+      if(!data.friends.length){const empty=document.createElement("small");empty.textContent="No friends yet.";empty.style.color="var(--muted)";list.append(empty);return;}
+      for(const friend of data.friends){
+        const row=document.createElement("div");row.className="msg-friend-item";
+        const name=document.createElement("span");name.textContent="@"+friend.username+(friend.username==="geekbar_99_owner"?" · OWNER":"");
+        row.append(name);
+        if(friend.status==="accepted"){
+          const message=document.createElement("button");message.type="button";message.className="secondary";message.textContent="Message";
+          message.addEventListener("click",async()=>{ $("msg-dm-user").value=friend.username; await createConversation("dm");});
+          row.append(message);
+        }else if(friend.direction==="incoming"){
+          const accept=document.createElement("button");accept.type="button";accept.className="primary";accept.textContent="Accept";
+          accept.addEventListener("click",async()=>{try{await api("/api/messaging/friends/"+friend.id+"/respond",{method:"POST",body:body({action:"accept"})});refreshFriends();}catch(error){say(error.message);}});
+          const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="Decline";
+          reject.addEventListener("click",async()=>{try{await api("/api/messaging/friends/"+friend.id+"/respond",{method:"POST",body:body({action:"reject"})});refreshFriends();}catch(error){say(error.message);}});
+          row.append(accept,reject);
+        }else{const pending=document.createElement("small");pending.textContent="Pending";pending.style.color="var(--muted)";row.append(pending);}
+        list.append(row);
+      }
+    }catch(error){say(error.message);}
+  }
+  $("msg-friend-add").addEventListener("click",async()=>{
+    const username=$("msg-friend-user").value.trim();
+    if(!username)return say("Enter an OXIDE username.");
+    try{const result=await api("/api/messaging/friends/request",{method:"POST",body:body({username})});$("msg-friend-user").value="";say(result.message||"Friend request sent.");refreshFriends();}
+    catch(error){say(error.message);}
+  });
+  $("msg-rename-group").addEventListener("click",async()=>{
+    const id=$("msg-rename-group").dataset.chatId;
+    const title=prompt("New group name (up to 60 characters):");
+    if(!title||!title.trim())return;
+    try{
+      await api("/api/messaging/conversations/"+encodeURIComponent(id),{method:"PATCH",body:body({title:title.trim()})});
+      $("msg-room-title").textContent=title.trim();
+      await refreshChats();
+      say("Group renamed.");
+    }catch(error){say(error.message);}
+  });
   $("msg-login").addEventListener("click", () => authenticate("login"));
   $("msg-register").addEventListener("click", () => authenticate("register"));
   $("msg-password").addEventListener("keydown", event => { if (event.key === "Enter") authenticate("login"); });
