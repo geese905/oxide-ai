@@ -67,7 +67,7 @@ function safeRoom(room, username) {
     hand:room.game_type==="blackjack" && state.phase==="playing" && p.username!==username ? [] : (room.game_type==="poker" && state.phase!=="showdown" && p.username!==username ? [] : p.hand||[]),
     score:room.game_type==="blackjack" && p.hand?.length ? bjValue(p.hand) : null
   }));
-  return {code:room.code,title:room.title,game:room.game_type,status:room.status,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
+  return {code:room.code,title:room.title,game:room.game_type,status:room.status,hostId:room.owner_id,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
 async function loadRoom(code) {
   const r=await pool.query("SELECT * FROM oxide_game_rooms WHERE code=$1",[code.toUpperCase()]);
@@ -109,7 +109,7 @@ export function attachMultiplayer(app) {
   app.get("/api/games/rooms", ...auth, async(req,res,next)=>{
     try {
       await ready;
-      const q=await pool.query(`SELECT r.* FROM oxide_game_rooms r WHERE r.status<>'closed' AND r.state->>'phase'='waiting' ORDER BY r.updated_at DESC LIMIT 30`);
+      const q=await pool.query(`SELECT r.* FROM oxide_game_rooms r WHERE r.status<>'closed' AND r.state->>'phase'='waiting' AND jsonb_array_length(COALESCE(r.state->'players','[]'::jsonb))<6 ORDER BY r.updated_at DESC LIMIT 30`);
       res.json({rooms:q.rows.map(r=>safeRoom(r,req.gameUser.username))});
     } catch(e){next(e);}
   });
@@ -119,10 +119,16 @@ export function attachMultiplayer(app) {
       const game=req.body?.game==="poker"?"poker":"blackjack";
       const title=String(req.body?.title|| (game==="poker"?"Poker table":"Blackjack table")).trim().slice(0,60);
       const code=crypto.randomBytes(4).toString("hex").toUpperCase();
-      const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"ready"}],dealer:[],deck:[],pot:0,turn:null,winner:null};
-      const made=await pool.query("INSERT INTO oxide_game_rooms(code,title,game_type,owner_id,state) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING *",[code,title,game,req.gameUser.id,JSON.stringify(state)]);
-      await pool.query("INSERT INTO oxide_game_players(room_id,user_id) VALUES($1,$2)",[made.rows[0].id,req.gameUser.id]);
-      res.status(201).json({room:safeRoom(made.rows[0],req.gameUser.username)});
+      const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"ready"}],dealer:[],deck:[],pot:0,ante:10,turn:null,winner:null};
+      const client=await pool.connect();
+      try{
+        await client.query("BEGIN");
+        const made=await client.query("INSERT INTO oxide_game_rooms(code,title,game_type,owner_id,state) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING *",[code,title,game,req.gameUser.id,JSON.stringify(state)]);
+        await client.query("INSERT INTO oxide_game_players(room_id,user_id) VALUES($1,$2)",[made.rows[0].id,req.gameUser.id]);
+        await client.query("COMMIT");
+        res.status(201).json({room:safeRoom(made.rows[0],req.gameUser.username)});
+      }catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}
+      finally{client.release();}
     }catch(e){next(e);}
   });
   app.post("/api/games/rooms/:code/join", ...auth, async(req,res,next)=>{
@@ -174,14 +180,16 @@ export function attachMultiplayer(app) {
       if(action==="start"){
         if(String(room.owner_id)!==String(req.gameUser.id))return res.status(403).json({error:"Only the room host can start the game."});
         if(state.phase!=="waiting"||state.players.length<2)return res.status(409).json({error:"At least two players are needed to start."});
-        state.deck=deck();state.winner=null;state.pot=0;
+        const ante=10;
+        if(state.players.some(p=>(Number(p.chips)||0)<ante))return res.status(409).json({error:"Every player needs at least 10 chips to start."});
+        state.deck=deck();state.winner=null;state.pot=state.players.length*ante;state.ante=ante;
+        state.players.forEach(p=>{p.chips-=ante;});
         if(room.game_type==="blackjack"){
           state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status="playing";});
           state.dealer=[state.deck.pop(),state.deck.pop()];state.phase="playing";state.turn=state.players[0].username;
         }else{
           state.players.forEach(p=>{p.hand=Array.from({length:5},()=>state.deck.pop());p.status="draw";});
-          state.phase="draw";state.turn=state.players[0].username;state.pot=state.players.length*10;
-          state.players.forEach(p=>p.chips=Math.max(0,p.chips-10));
+          state.phase="draw";state.turn=state.players[0].username;
         }
       }else if(room.game_type==="blackjack"){
         if(state.phase!=="playing"||state.turn!==player.username)return res.status(409).json({error:"Wait for your turn."});
@@ -195,14 +203,15 @@ export function attachMultiplayer(app) {
           dealer();
           const dealerScore=bjValue(state.dealer);
           const outcomes=[];
-          for(const p of state.players){const score=bjValue(p.hand);let result=score>21?"bust":dealerScore>21||score>dealerScore?"win":score===dealerScore?"push":"lose";if(result==="win")p.chips+=100;if(result==="push")p.chips+=50;outcomes.push(p.username+": "+result);}
+          for(const p of state.players){const score=bjValue(p.hand);let result=score>21?"bust":dealerScore>21||score>dealerScore?"win":score===dealerScore?"push":"lose";if(result==="win")p.chips+=20;if(result==="push")p.chips+=10;outcomes.push(p.username+": "+result);}
           state.winner=outcomes.join(" · ");state.phase="finished";state.turn=null;
         }
       }else{
         if(state.phase!=="draw"||state.turn!==player.username)return res.status(409).json({error:"Wait for your turn."});
         if(action==="draw"){
-          const discard=Array.isArray(req.body?.discard)?req.body.discard.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<5):[];
-          if(new Set(discard).size!==discard.length)return res.status(400).json({error:"Invalid discard selection."});
+          const raw= req.body?.discard;
+          if(!Array.isArray(raw)||raw.length>5||raw.some(n=>!Number.isInteger(n)||n<0||n>4)||new Set(raw).size!==raw.length||player.hand.length!==5||state.deck.length<raw.length)return res.status(400).json({error:"Choose up to five different cards to replace."});
+          const discard=raw;
           const keep=player.hand.filter((_,i)=>!discard.includes(i));
           player.hand=keep.concat(discard.map(()=>state.deck.pop()));player.status="done";
         }else return res.status(400).json({error:"Submit your draw selection."});
@@ -228,10 +237,12 @@ export function attachMultiplayer(app) {
     try{
       const room=await loadRoom(req.params.code);
       if(!room||!await member(room,req.gameUser.id))return res.status(404).json({error:"Room not found."});
-      await pool.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
       const state=room.state||{};
+      const isHost=String(room.owner_id)===String(req.gameUser.id);
+      if(!isHost&&!["waiting","finished","showdown"].includes(state.phase))return res.status(409).json({error:"You cannot leave while a hand is in progress. Finish the hand first."});
+      await pool.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
       state.players=(state.players||[]).filter(p=>p.username!==req.gameUser.username);
-      if(String(room.owner_id)===String(req.gameUser.id)){
+      if(isHost){
         await pool.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='closed',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
       }else{
         if(state.turn===req.gameUser.username)state.turn=state.players.find(p=>p.status==="playing"||p.status==="draw")?.username||null;
