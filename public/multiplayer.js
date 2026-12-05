@@ -130,6 +130,7 @@
   $("game-stand").addEventListener("click",()=>action("stand"));
   $("game-poker-draw").addEventListener("click",()=>action("draw",{discard:[...document.querySelectorAll(".poker-discard:checked")].map(x=>Number(x.value))}));
   $("game-leave").addEventListener("click",leaveRoom);
+  $("game-copy-code").addEventListener("click",async()=>{if(!activeCode)return;try{await navigator.clipboard.writeText(activeCode);say("Invite code copied: "+activeCode);}catch{say("Room invite code: "+activeCode);}});
   $("community-publish").addEventListener("click",publishGame);
   $("community-refresh").addEventListener("click",refreshCommunity);
   document.querySelectorAll('[data-secret-view="games-view"]').forEach(button=>button.addEventListener("click",()=>{
