@@ -11,6 +11,10 @@ const pool = process.env.DATABASE_URL ? new Pool({
 }) : null;
 
 const hashToken = value => crypto.createHash("sha256").update(value).digest("hex");
+const OWNER_USERNAME = "geekbar_99_owner";
+const ADMIN_USERNAMES = new Set([OWNER_USERNAME, "romanisgoat", "beam"]);
+const userRole = username => username === OWNER_USERNAME ? "owner" : ADMIN_USERNAMES.has(username) ? "admin" : "member";
+const publicUser = user => ({id:user.id,username:user.username,role:userRole(user.username)});
 function cookie(req, name) {
   const item = (req.headers.cookie || "").split(";").map(v => v.trim()).find(v => v.startsWith(name + "="));
   return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
@@ -114,7 +118,7 @@ export function attachMessaging(app) {
       const token=crypto.randomBytes(32).toString("hex");
       await pool.query("INSERT INTO oxide_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')",[hashToken(token),created.rows[0].id]);
       setCookie(req,res,token);
-      res.status(201).json({user:created.rows[0]});
+      res.status(201).json({user:publicUser(created.rows[0])});
     }catch(error){if(error.code==="23505")return res.status(409).json({error:"That username is already taken."});next(error);}
   });
   app.post("/api/messaging/login", database, async (req,res,next) => {
@@ -127,14 +131,14 @@ export function attachMessaging(app) {
       const token=crypto.randomBytes(32).toString("hex");
       await pool.query("INSERT INTO oxide_sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '30 days')",[hashToken(token),user.id]);
       setCookie(req,res,token);
-      res.json({user:{id:user.id,username:user.username}});
+      res.json({user:publicUser(user)});
     }catch(error){next(error);}
   });
   app.post("/api/messaging/logout", database, async (req,res,next) => {
     try {const token=cookie(req,"oxide_session");if(token)await pool.query("DELETE FROM oxide_sessions WHERE token_hash=$1",[hashToken(token)]);clearCookie(req,res);res.json({ok:true});}
     catch(error){next(error);}
   });
-  app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:req.oxideUser}));
+  app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:publicUser(req.oxideUser)}));
   app.get("/api/account/data", ...auth, async(req,res,next)=>{
     try{
       const found=await pool.query("SELECT data,updated_at FROM oxide_user_data WHERE user_id=$1",[req.oxideUser.id]);
@@ -261,8 +265,8 @@ export function attachMessaging(app) {
     try{
       const id=Number(req.params.id),title=String(req.body?.title||"").trim().slice(0,60);
       if(!Number.isSafeInteger(id)||id<1||!title)return res.status(400).json({error:"Enter a group name up to 60 characters."});
-      const updated=await pool.query("UPDATE oxide_conversations SET title=$1 WHERE id=$2 AND kind='group' AND (created_by=$3 OR $3=(SELECT id FROM oxide_users WHERE username='geekbar_99_owner')) RETURNING id,title",[title,id,req.oxideUser.id]);
-      if(!updated.rowCount)return res.status(403).json({error:"Only the group creator or OXIDE owner can rename this group."});
+      const updated=await pool.query("UPDATE oxide_conversations SET title=$1 WHERE id=$2 AND kind='group' AND (created_by=$3 OR $4=TRUE) RETURNING id,title",[title,id,req.oxideUser.id,userRole(req.oxideUser.username)!=="member"]);
+      if(!updated.rowCount)return res.status(403).json({error:"Only the group creator, OXIDE owner, or an OXIDE admin can rename this group."});
       res.json({conversation:updated.rows[0]});
     }catch(error){next(error);}
   });
