@@ -12,7 +12,7 @@ const pool = process.env.DATABASE_URL ? new Pool({
 
 const hashToken = value => crypto.createHash("sha256").update(value).digest("hex");
 const OWNER_USERNAME = "geekbar_99_owner";
-const ADMIN_USERNAMES = new Set([OWNER_USERNAME, "romanisgoat", "beam"]);
+const ADMIN_USERNAMES = new Set([OWNER_USERNAME, "gayroman", "beam"]);
 const userRole = username => username === OWNER_USERNAME ? "owner" : ADMIN_USERNAMES.has(username) ? "admin" : "member";
 const publicUser = user => ({id:user.id,username:user.username,role:userRole(user.username)});
 function cookie(req, name) {
