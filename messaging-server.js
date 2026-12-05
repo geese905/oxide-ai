@@ -283,6 +283,30 @@ export function attachMessaging(app) {
       res.json({conversation:updated.rows[0]});
     }catch(error){next(error);}
   });
+  app.post("/api/messaging/conversations/:id/members", ...auth, async(req,res,next)=>{
+    let client;
+    try{
+      const id=Number(req.params.id);
+      const usernames=[...new Set((Array.isArray(req.body?.usernames)?req.body.usernames:[]).map(v=>String(v).trim().toLowerCase()).filter(v=>/^[a-z0-9_]{3,20}$/.test(v)))];
+      if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:"Group not found."});
+      if(!usernames.length)return res.status(400).json({error:"Enter at least one username to add."});
+      client=await pool.connect();await client.query("BEGIN");
+      const group=await client.query("SELECT id,kind FROM oxide_conversations WHERE id=$1 FOR UPDATE",[id]);
+      if(!group.rowCount||group.rows[0].kind!=="group"){await client.query("ROLLBACK");return res.status(404).json({error:"Group not found."});}
+      const membership=await client.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
+      if(!membership.rowCount){await client.query("ROLLBACK");return res.status(403).json({error:"Only group members can invite people."});}
+      const found=await client.query("SELECT id,username FROM oxide_users WHERE username=ANY($1::text[])",[usernames]);
+      if(found.rowCount!==usernames.length){await client.query("ROLLBACK");return res.status(404).json({error:"One or more usernames were not found."});}
+      const existing=await client.query("SELECT COUNT(*)::int AS count FROM oxide_members WHERE conversation_id=$1",[id]);
+      const already=await client.query("SELECT user_id FROM oxide_members WHERE conversation_id=$1 AND user_id=ANY($2::bigint[])",[id,found.rows.map(user=>user.id)]);
+      const add=found.rows.filter(user=>!already.rows.some(row=>String(row.user_id)===String(user.id)));
+      if(Number(existing.rows[0].count)+add.length>25){await client.query("ROLLBACK");return res.status(409).json({error:"Groups can have up to 25 members."});}
+      for(const user of add)await client.query("INSERT INTO oxide_members(conversation_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[id,user.id]);
+      await client.query("COMMIT");
+      res.json({ok:true,added:add.map(user=>user.username),message:add.length?("Added "+add.map(user=>"@"+user.username).join(", ")+"."):"Those users are already in this group."});
+    }catch(error){if(client)await client.query("ROLLBACK").catch(()=>{});next(error);}
+    finally{if(client)client.release();}
+  });
   app.get("/api/messaging/conversations/:id/messages", ...auth, async(req,res,next)=>{
     try{
       const id=Number(req.params.id);
@@ -302,6 +326,17 @@ export function attachMessaging(app) {
       if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
       const inserted=await pool.query("INSERT INTO oxide_messages(conversation_id,sender_id,body) VALUES($1,$2,$3) RETURNING id,body,created_at",[id,req.oxideUser.id,message]);
       res.status(201).json({message:{...inserted.rows[0],username:req.oxideUser.username}});
+    }catch(error){next(error);}
+  });
+  app.delete("/api/messaging/conversations/:id/messages/:messageId", ...auth, async(req,res,next)=>{
+    try{
+      const id=Number(req.params.id),messageId=Number(req.params.messageId);
+      if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(messageId)||messageId<1)return res.status(400).json({error:"Invalid message."});
+      const membership=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
+      if(!membership.rowCount)return res.status(404).json({error:"Conversation not found."});
+      const removed=await pool.query("DELETE FROM oxide_messages WHERE id=$1 AND conversation_id=$2 AND (sender_id=$3 OR $4=TRUE) RETURNING id",[messageId,id,req.oxideUser.id,userRole(req.oxideUser.username)!=="member"]);
+      if(!removed.rowCount)return res.status(404).json({error:"Message not found or you do not have permission to delete it."});
+      res.json({ok:true});
     }catch(error){next(error);}
   });
   app.get("/api/messaging/ready", async(_req,res)=>{
