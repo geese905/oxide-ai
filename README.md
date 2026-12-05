@@ -49,7 +49,7 @@ The server now loads `.env` using the folder containing `server.js`, rather than
 - The built-in MP3 player reads files selected from the current device; audio files themselves are not uploaded to cloud storage.
 - Group creators can rename their groups. The reserved OXIDE owner account is `geekbar_99_owner`; the reserved admin accounts are `gayroman` and `beam`.
 - Messaging accounts use usernames and passwords; passwords are salted and hashed on the server. Conversations and messages are stored in PostgreSQL, not just in one browser.
-- The messaging tables are created automatically the first time the server connects to the database. Only conversation members can read or send messages in that conversation.
+- The messaging tables are created automatically the first time the server connects to the database. Only conversation members can read or send messages in that conversation.\n- Multiplayer Arcade includes invite-code rooms for up to 6 signed-in players, turn-based multiplayer Blackjack, and 5-card draw Poker with fake chips only. Room state and chip totals are stored in PostgreSQL.\n- The Community Game Engine lets signed-in users publish HTML games from Code Lab and browse/play published games in a sandboxed iframe. Community games are limited to 100 KB of HTML.
 
 ## Troubleshooting
 
