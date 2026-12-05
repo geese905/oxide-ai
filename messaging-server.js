@@ -261,8 +261,8 @@ export function attachMessaging(app) {
     try{
       const id=Number(req.params.id),title=String(req.body?.title||"").trim().slice(0,60);
       if(!Number.isSafeInteger(id)||id<1||!title)return res.status(400).json({error:"Enter a group name up to 60 characters."});
-      const updated=await pool.query("UPDATE oxide_conversations SET title=$1 WHERE id=$2 AND kind='group' AND created_by=$3 RETURNING id,title",[title,id,req.oxideUser.id]);
-      if(!updated.rowCount)return res.status(403).json({error:"Only the person who created this group can rename it."});
+      const updated=await pool.query("UPDATE oxide_conversations SET title=$1 WHERE id=$2 AND kind='group' AND (created_by=$3 OR $3=(SELECT id FROM oxide_users WHERE username='geekbar_99_owner')) RETURNING id,title",[title,id,req.oxideUser.id]);
+      if(!updated.rowCount)return res.status(403).json({error:"Only the group creator or OXIDE owner can rename this group."});
       res.json({conversation:updated.rows[0]});
     }catch(error){next(error);}
   });
