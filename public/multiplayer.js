@@ -246,6 +246,9 @@
     const isHost = room.hostUsername === me;
     const hostCanStart = isHost && room.phase === "waiting" && room.players.length >= 2;
     $("game-start").hidden = !(isHost && room.phase === "waiting");
+    $("game-leave").hidden = isHost;
+    $("game-delete").hidden = !isHost;
+    $("game-delete").disabled = !isHost;
     $("game-start").disabled = !hostCanStart;
     $("game-start").textContent = "Deal cards";
     $("game-blackjack-actions").hidden = isPoker || room.phase !== "playing";
@@ -291,6 +294,19 @@
     } catch (error) {
       say(error.message);
     }
+  }
+
+  async function deleteRoom() {
+    if (!activeCode || !confirm("Delete this card table for everyone? This cannot be undone.")) return;
+    const code=activeCode;
+    try {
+      await api("/api/games/rooms/" + encodeURIComponent(code), { method: "DELETE" });
+      activeCode=null;currentRoom=null;discardSelection.clear();
+      clearInterval(roomTimer);roomTimer=null;
+      $("game-active-room").hidden=true;
+      say("Card table deleted.");
+      await refreshRooms();
+    } catch(error) { say(error.message); }
   }
 
   async function publishGame() {
@@ -359,6 +375,7 @@
   $("game-stand").addEventListener("click", () => action("stand"));
   $("game-poker-draw").addEventListener("click", () => action("draw", { discard: [...discardSelection].sort((a,b) => a-b) }));
   $("game-leave").addEventListener("click", leaveRoom);
+  $("game-delete").addEventListener("click", deleteRoom);
   $("game-copy-code").addEventListener("click", async () => {
     if (!activeCode) return;
     try {
