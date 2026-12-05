@@ -22,9 +22,6 @@ const GROQ_BASE = "https://api.groq.com/openai/v1";
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
-const messagingReady = attachMessaging(app);
-const multiplayerReady = attachMultiplayer(app);
-
 // Basic per-IP throttle for API routes.
 const requests = new Map();
 app.use("/api/", (req, res, next) => {
@@ -37,6 +34,9 @@ app.use("/api/", (req, res, next) => {
   if (entry.count > 30) return res.status(429).json({ error: "Too many requests. Wait one minute and try again." });
   next();
 });
+
+const messagingReady = attachMessaging(app);
+const multiplayerReady = attachMultiplayer(app);
 
 // Check that the key is not just present, but accepted by Groq.
 app.get("/api/status", async (_req, res) => {
@@ -93,6 +93,14 @@ app.post("/api/chat", async (req, res) => {
     const timeout = error.name === "TimeoutError" || error.name === "AbortError";
     res.status(timeout ? 504 : 502).json({ error: timeout ? "Groq took too long to respond. Try again." : "The server could not reach Groq. Check the server connection and try again." });
   }
+});
+
+// Keep API failures in a predictable JSON shape for the website UI.
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  console.error("Request failed:", error.message);
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 600 ? error.status : 500;
+  res.status(status).json({ error: status === 500 ? "The server hit an unexpected error. Please try again." : error.message });
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
