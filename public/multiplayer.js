@@ -73,12 +73,18 @@
     const heading = document.createElement("strong");
     heading.textContent = room.title + " · " + room.game.toUpperCase();
     const meta = document.createElement("small");
-    meta.textContent = "Room " + room.code + " · " + room.players.length + "/6 seats · Waiting";
+    meta.textContent = "Room " + room.code + " · " + room.players.length + "/6 seats · Waiting" + (room.passwordProtected ? " · 🔒 Password protected" : "");
     const join = document.createElement("button");
     join.className = "secondary";
     join.type = "button";
     join.textContent = "Join table";
-    join.addEventListener("click", () => joinRoom(room.code));
+    join.addEventListener("click", () => {
+      const password = room.passwordProtected ? prompt("Enter the table password:") : "";
+      if(room.passwordProtected && password===null)return;
+      api("/api/games/rooms/" + encodeURIComponent(room.code) + "/join", {
+        method:"POST", body:json({password:password||""})
+      }).then(data=>showRoom(data.room)).catch(error=>say(error.message));
+    });
     card.append(heading, meta, join);
     return card;
   }
@@ -119,8 +125,10 @@
   async function createRoom(game) {
     try {
       const title = $("game-room-title").value.trim();
-      const data = await api("/api/games/rooms", { method: "POST", body: json({ game, title }) });
+      const password = $("game-room-password").value;
+      const data = await api("/api/games/rooms", { method: "POST", body: json({ game, title, password }) });
       $("game-room-title").value = "";
+      $("game-room-password").value = "";
       showRoom(data.room);
     } catch (error) {
       say(error.message);
@@ -131,10 +139,12 @@
     const cleanCode = String(code || "").trim().toUpperCase();
     if (!/^[A-F0-9]{8}$/.test(cleanCode)) return say("Enter the 8-character room code.");
     try {
+      const password = $("game-join-password").value;
       const data = await api("/api/games/rooms/" + encodeURIComponent(cleanCode) + "/join", {
         method: "POST",
-        body: "{}"
+        body: json({ password })
       });
+      $("game-join-password").value = "";
       showRoom(data.room);
     } catch (error) {
       say(error.message);
