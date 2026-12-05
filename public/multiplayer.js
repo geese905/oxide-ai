@@ -118,7 +118,10 @@
     renderRoom(room);
     say("At table " + activeCode + ". Invite friends with the code.");
     clearInterval(roomTimer);
-    roomTimer = setInterval(loadRoom, 3000);
+    roomTimer = setInterval(() => {
+      loadRoom();
+      refreshRooms();
+    }, 3000);
     refreshRooms();
   }
 
