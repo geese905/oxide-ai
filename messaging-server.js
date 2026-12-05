@@ -194,4 +194,5 @@ export function attachMessaging(app) {
     try{await ready;res.json({ready:!!pool});}
     catch{res.status(503).json({ready:false});}
   });
+  return ready;
 }
