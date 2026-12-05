@@ -1,4 +1,4 @@
-# OXIDE AI — Acid Green / Corrosion Blue (v3.1)
+# OXIDE AI — Acid Green / Corrosion Blue (v3.2)
 
 ## Run locally on Windows
 
