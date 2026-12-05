@@ -523,10 +523,18 @@ function openSecretPanel(){
   document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
 }
 function closeSecretPanel(){$("secret-backdrop").classList.remove("open");}
+const SECRET_UNLOCK_KEY="oxide_secret_unlocked_v1";
+function secretIsUnlocked(){return localStorage.getItem(SECRET_UNLOCK_KEY)==="yes";}
+$("secret-code").placeholder=secretIsUnlocked()?"Unlocked on this device — click Open":"7-digit code";
+$("unlock-secret").textContent=secretIsUnlocked()?"Open Extras":"Unlock";
 $("unlock-secret").addEventListener("click",()=>{
   const code=$("secret-code").value.trim();
-  if(code==="6769420"){openSecretPanel();$("secret-code").value="";}
-  else{alert("That code is not correct.");$("secret-code").focus();}
+  if(secretIsUnlocked()||code==="6769420"){
+    localStorage.setItem(SECRET_UNLOCK_KEY,"yes");
+    openSecretPanel();$("secret-code").value="";
+    $("unlock-secret").textContent="Open Extras";
+    $("secret-code").placeholder="Unlocked on this device";
+  }else{alert("That code is not correct.");$("secret-code").focus();}
 });
 $("secret-code").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock-secret").click();});
 $("close-secret").addEventListener("click",closeSecretPanel);
@@ -630,6 +638,8 @@ $("save-code").addEventListener("click",()=>{
   $("code-save-note").textContent="Code saved on this device"+(oxideAccount?" and syncing to your account.":". Sign in to sync it.");
   scheduleCloudSave();
 });
+const localCodeLab=localStorage.getItem("oxide_code_lab_v1");
+if(localCodeLab && !$("code-input").value.trim())$("code-input").value=localCodeLab;
 $("save-game").addEventListener("click",()=>{
   const name=$("saved-game-name").value.trim();
   if(!name){alert("Give your game a name first.");return;}
