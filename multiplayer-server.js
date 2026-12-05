@@ -219,7 +219,14 @@ export function attachMultiplayer(app) {
       const room=await loadRoom(req.params.code);
       if(!room||!await member(room,req.gameUser.id))return res.status(404).json({error:"Room not found."});
       await pool.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
-      if(String(room.owner_id)===String(req.gameUser.id))await pool.query("UPDATE oxide_game_rooms SET status='closed',updated_at=NOW() WHERE id=$1",[room.id]);
+      const state=room.state||{};
+      state.players=(state.players||[]).filter(p=>p.username!==req.gameUser.username);
+      if(String(room.owner_id)===String(req.gameUser.id)){
+        await pool.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='closed',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+      }else{
+        if(state.turn===req.gameUser.username)state.turn=state.players.find(p=>p.status==="playing"||p.status==="draw")?.username||null;
+        await pool.query("UPDATE oxide_game_rooms SET state=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+      }
       res.json({ok:true});
     }catch(e){next(e);}
   });
