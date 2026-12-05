@@ -12,6 +12,7 @@ if (envResult.error && envResult.error.code !== "ENOENT") {
 }
 
 const { attachMessaging } = await import("./messaging-server.js");
+const { attachMultiplayer } = await import("./multiplayer-server.js");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -22,6 +23,7 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 const messagingReady = attachMessaging(app);
+const multiplayerReady = attachMultiplayer(app);
 
 // Basic per-IP throttle for API routes.
 const requests = new Map();
@@ -94,7 +96,7 @@ app.post("/api/chat", async (req, res) => {
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
-messagingReady.then(() => {
+Promise.all([messagingReady, multiplayerReady]).then(() => {
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`OXIDE is running on http://localhost:${PORT}`);
     if (!process.env.GROQ_API_KEY?.trim()) console.log("GROQ_API_KEY is missing. Create .env beside server.js and restart OXIDE.");
