@@ -234,23 +234,39 @@ export function attachMultiplayer(app) {
     finally{if(transaction&&client)await client.query("ROLLBACK").catch(()=>{});if(client)client.release();}
   });
   app.post("/api/games/rooms/:code/leave", ...auth, async(req,res,next)=>{
+    let client;
     try{
-      const room=await loadRoom(req.params.code);
-      if(!room||!await member(room,req.gameUser.id))return res.status(404).json({error:"Room not found."});
+      await ready;
+      client=await pool.connect();
+      await client.query("BEGIN");
+      const found=await client.query("SELECT * FROM oxide_game_rooms WHERE code=$1 FOR UPDATE",[String(req.params.code||"").toUpperCase()]);
+      if(!found.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Room not found."});}
+      const room=found.rows[0];
+      const joined=await client.query("SELECT 1 FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
+      if(!joined.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"You are not in this room."});}
       const state=room.state||{};
       const isHost=String(room.owner_id)===String(req.gameUser.id);
-      if(!isHost&&!["waiting","finished","showdown"].includes(state.phase))return res.status(409).json({error:"You cannot leave while a hand is in progress. Finish the hand first."});
-      await pool.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
+      if(!isHost&&!["waiting","finished","showdown"].includes(state.phase)){
+        await client.query("ROLLBACK");
+        return res.status(409).json({error:"You cannot leave while a hand is in progress. Finish the hand first."});
+      }
+      await client.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
       state.players=(state.players||[]).filter(p=>p.username!==req.gameUser.username);
       if(isHost){
-        await pool.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='closed',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+        await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='closed',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
       }else{
-        if(state.turn===req.gameUser.username)state.turn=state.players.find(p=>p.status==="playing"||p.status==="draw")?.username||null;
-        await pool.query("UPDATE oxide_game_rooms SET state=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+        await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
       }
+      await client.query("COMMIT");
       res.json({ok:true});
-    }catch(e){next(e);}
+    }catch(error){
+      if(client)await client.query("ROLLBACK").catch(()=>{});
+      next(error);
+    }finally{
+      if(client)client.release();
+    }
   });
+  
   app.get("/api/community/games", ...auth, async(_req,res,next)=>{
     try{const q=await pool.query("SELECT g.id,g.title,g.description,u.username AS author,g.created_at FROM oxide_community_games g JOIN oxide_users u ON u.id=g.author_id ORDER BY g.created_at DESC LIMIT 50");res.json({games:q.rows});}
     catch(e){next(e);}
