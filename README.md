@@ -11,6 +11,7 @@
    GROQ_API_KEY=gsk_your_real_key_here
    GROQ_MODEL=openai/gpt-oss-120b
    PORT=3000
+   DATABASE_URL=postgresql://your-user:your-password@your-host/your-database?sslmode=require
    ```
 
 5. Save the file. It must be in the same folder as `server.js`.
@@ -32,7 +33,8 @@ The server now loads `.env` using the folder containing `server.js`, rather than
 3. Build command: `npm install`
 4. Start command: `npm start`
 5. Add `GROQ_API_KEY` as a Render secret environment variable. Optionally add `GROQ_MODEL`.
-6. Deploy. The server listens on `0.0.0.0` and Render's assigned `PORT`.
+6. Add `DATABASE_URL` as a secret environment variable in Render. Create a PostgreSQL database with Neon, then copy its pooled connection string from the **Connect** panel. Keep `sslmode=require` in the URL.
+7. Deploy. The server listens on `0.0.0.0` and Render's assigned `PORT`.
 
 ## Features
 
@@ -42,6 +44,9 @@ The server now loads `.env` using the folder containing `server.js`, rather than
 - Settings for model, system instructions, app name, sidebar position/width, spacing, colors, and wallpaper URL.
 - API status verifies the key with Groq's models endpoint and shows useful connection errors.
 - Responsive browser layout for Windows and Chromebook when deployed.
+- Secret menu (Customize → enter `6769420`) includes private direct messages and group chats.
+- Messaging accounts use usernames and passwords; passwords are salted and hashed on the server. Conversations and messages are stored in PostgreSQL, not just in one browser.
+- The messaging tables are created automatically the first time the server connects to the database. Only conversation members can read or send messages in that conversation.
 
 ## Troubleshooting
 
@@ -49,4 +54,6 @@ The server now loads `.env` using the folder containing `server.js`, rather than
 - If Groq rejects the key, create a new key at https://console.groq.com/keys and replace the value after `GROQ_API_KEY=`. Do not add quotes or share the key.
 - If the model is unavailable, try a currently supported model ID from https://console.groq.com/docs/models and set it in `.env` as `GROQ_MODEL=...`; restart the server.
 - Do not upload `.env` to GitHub or place the API key in `public/index.html`.
-- History is stored in each browser and does not automatically sync between devices.
+- AI chat history is stored in each browser and does not automatically sync between devices. Messaging history is shared through the configured PostgreSQL database.
+- Messaging will show a database setup notice until `DATABASE_URL` is configured. Never commit `.env` or paste your database URL into browser code or a public chat.
+- Use a unique password and a username that does not reveal your real name. The secret menu code only hides the interface; it is not a security boundary.
