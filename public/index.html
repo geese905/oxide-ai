@@ -888,36 +888,7 @@ function advanceMp3(direction){if(!cloudAudioTracks.length)return;const next=mp3
 $("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
 $("mp3-next").addEventListener("click",()=>advanceMp3(1));
 $("mp3-audio").addEventListener("ended",()=>{if(mp3Index+1<cloudAudioTracks.length)playCloudTrack(mp3Index+1);else if($("mp3-repeat").checked&&cloudAudioTracks.length)playCloudTrack(0);});
-let mp3Items=[],mp3Urls=[],mp3Index=0;
-function playMp3Item(index){
-  if(index<0||index>=mp3Items.length)return;
-  mp3Index=index;$("mp3-audio").src=mp3Urls[index];$("mp3-audio").play().catch(()=>{});
-  $("mp3-note").textContent="Playing "+mp3Items[index].name+" ("+(index+1)+" of "+mp3Items.length+").";
-  [...$("mp3-list").children].forEach((el,i)=>el.style.borderColor=i===index?"var(--acid)":"var(--line)");
-}
-$("mp3-files").addEventListener("change",()=>{
-  mp3Urls.forEach(URL.revokeObjectURL);mp3Items=Array.from($("mp3-files").files||[]).filter(file=>file.type.startsWith("audio/")||/\.mp3$/i.test(file.name));
-  mp3Urls=mp3Items.map(file=>URL.createObjectURL(file));mp3Index=0;
-  const list=$("mp3-list");list.replaceChildren();
-  mp3Items.forEach((file,i)=>{
-    const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=(i+1)+". "+file.name;button.style.textAlign="left";
-    button.addEventListener("click",()=>playMp3Item(i));list.append(button);
-  });
-  $("mp3-note").textContent=mp3Items.length?mp3Items.length+" audio file(s) loaded on this device.":"No supported audio files selected.";
-  if(mp3Items.length)playMp3Item(0);else $("mp3-audio").removeAttribute("src");
-});
-function advanceMp3(direction){
-  if(!mp3Items.length)return;
-  const next=mp3Index+direction;
-  if(next>=0&&next<mp3Items.length)playMp3Item(next);
-  else if($("mp3-repeat").checked)playMp3Item((next+mp3Items.length)%mp3Items.length);
-}
-$("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
-$("mp3-next").addEventListener("click",()=>advanceMp3(1));
-$("mp3-audio").addEventListener("ended",()=>{
-  if(mp3Index+1<mp3Items.length)playMp3Item(mp3Index+1);
-  else if($("mp3-repeat").checked&&mp3Items.length)playMp3Item(0);
-});
+// Cloud MP3 playback and playlist controls are handled by the cloud-library code above.
 function openBrowserAddress(value){
   let candidate=String(value||"").trim();
   if(candidate&&!/^https?:\/\//i.test(candidate))candidate="https://"+candidate;
