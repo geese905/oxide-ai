@@ -406,10 +406,10 @@ body.phone-mode input,body.phone-mode textarea,body.phone-mode select{font-size:
     <section class="secret-view" id="youtube-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>YouTube</h3>
-      <p style="color:var(--muted)">Paste a YouTube video, Shorts, or playlist link. Playlist links load the playlist player. Access still depends on your network.</p>
-      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video or playlist URL"><button class="primary" id="youtube-load" type="button">Load preview</button><button class="secondary" id="youtube-open-site" type="button">Open YouTube account</button></div>
-      <iframe id="youtube-frame" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
-      <p id="youtube-note" style="color:var(--muted);font-size:12px"></p>
+      <p style="color:var(--muted)">Use the shared OXIDE YouTube player for videos, Shorts, and playlists. Playback stays inside this page. If your browser already has a YouTube session and allows embedded cookies, the player may use that same account.</p>
+      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video, Shorts, or playlist URL"><button class="primary" id="youtube-load" type="button">Play inside OXIDE</button></div>
+      <iframe id="youtube-frame" title="Shared YouTube player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
+      <p id="youtube-note" role="status" style="color:var(--muted);font-size:12px">Your Google password is never requested or stored by OXIDE. Google sign-in cannot be safely embedded as a normal webpage inside this player.</p>
     </section>
     <section class="secret-view" id="tiktok-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
@@ -725,12 +725,6 @@ document.querySelectorAll(".secret-back").forEach(btn=>btn.addEventListener("cli
 function safeHttpsUrl(value){
   try{const url=new URL(value);return url.protocol==="https:"?url:null;}catch{return null;}
 }
-$("youtube-open-site").addEventListener("click",()=>{
-  const url=safeHttpsUrl($("youtube-url").value.trim());
-  const target=url&&["youtube.com","www.youtube.com","m.youtube.com","youtu.be"].includes(url.hostname)?url.href:"https://www.youtube.com/";
-  window.open(target,"_blank","noopener,noreferrer");
-  $("youtube-note").textContent="Opened YouTube in your normal browser profile. Sign in to the account you want to use on YouTube itself.";
-});
 $("youtube-load").addEventListener("click",()=>{
   const url=safeHttpsUrl($("youtube-url").value.trim());
   if(!url || !["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname)){
@@ -742,13 +736,13 @@ $("youtube-load").addEventListener("click",()=>{
   else if(url.pathname==="/watch") id=url.searchParams.get("v")||"";
   else if(url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/embed/")) id=url.pathname.split("/")[2]||"";
   if(list && /^[A-Za-z0-9_-]+$/.test(list)){
-    const base=id && /^[A-Za-z0-9_-]{11}$/.test(id) ? "https://www.youtube-nocookie.com/embed/"+id : "https://www.youtube-nocookie.com/embed/videoseries";
+    const base=id && /^[A-Za-z0-9_-]{11}$/.test(id) ? "https://www.youtube.com/embed/"+id : "https://www.youtube.com/embed/videoseries";
     $("youtube-frame").src=base+"?list="+encodeURIComponent(list);
     $("youtube-note").textContent="Playlist loaded. YouTube controls let you browse the playlist. If playback is blocked, check network access.";
     return;
   }
   if(!/^[A-Za-z0-9_-]{11}$/.test(id)){$("youtube-note").textContent="That link doesn't look like a video or playlist URL.";return;}
-  $("youtube-frame").src="https://www.youtube-nocookie.com/embed/"+id;
+  $("youtube-frame").src="https://www.youtube.com/embed/"+id;
   $("youtube-note").textContent="If the player is blocked, your network or YouTube settings may not allow it.";
 });
 let tiktokQueue=[],tiktokIndex=0;
