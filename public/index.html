@@ -469,7 +469,7 @@ body.phone-mode .network-indicators{gap:7px}
 </div>
 <div id="code-preview-overlay" aria-hidden="true">
   <div class="preview-topbar">
-    <strong>OXIDE · CODE LAB PREVIEW</strong>
+    <strong id="preview-overlay-title">OXIDE · CODE LAB PREVIEW</strong>
     <button class="secondary" id="close-code-preview" type="button">✕ Close preview</button>
   </div>
   <iframe id="code-preview-overlay-frame" title="Full-screen Code Lab preview" sandbox="allow-scripts"></iframe>
@@ -914,7 +914,8 @@ function openBrowserAddress(value){
 $("browser-load").addEventListener("click",()=>openBrowserAddress($("browser-url").value));
 $("browser-url").addEventListener("keydown",event=>{if(event.key==="Enter")openBrowserAddress($("browser-url").value);});
 document.querySelectorAll("[data-browser-url]").forEach(button=>button.addEventListener("click",()=>openBrowserAddress(button.dataset.browserUrl)));
-function openCodePreview(source){
+function openCodePreview(source,title="OXIDE · CODE LAB PREVIEW"){
+  $("preview-overlay-title").textContent=title;
   $("code-preview").srcdoc=source;
   $("code-preview-overlay-frame").srcdoc=source;
   $("code-preview-overlay").classList.add("open");
