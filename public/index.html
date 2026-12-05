@@ -37,6 +37,14 @@ body.compact .thread{padding:5px 7px}
 @media(max-width:720px){body.menu-right .sidebar{inset:0 0 0 auto;transform:translateX(105%)}body.menu-right .sidebar.open{transform:translateX(0)}}
 
 @media(max-width:720px){.sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-105%);transition:transform .2s;width:275px}.sidebar.open{transform:translateX(0)}.mobile-toggle{display:inline-block;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:5px 9px;margin-right:10px}.top-left{display:flex;align-items:center}.messages{padding:20px 13px}.composer-area{padding:10px 12px 14px}.prompts{grid-template-columns:1fr}.hero h1{font-size:29px}}
+.secret-backdrop{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:18px;background:#000c}
+.secret-backdrop.open{display:grid}.secret-panel{width:min(620px,100%);max-height:90dvh;overflow:auto;padding:22px;background:var(--panel);border:1px solid var(--accent);border-radius:14px}
+.secret-panel h2{margin-top:0;color:var(--acid)}.secret-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.secret-grid button{padding:14px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px}
+.secret-grid button:hover{border-color:var(--acid)}.secret-view{display:none;margin-top:16px}.secret-view.active{display:block}
+.secret-view textarea{width:100%;min-height:180px;background:#08090c;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px ui-monospace,monospace}
+#snake-canvas{display:block;max-width:100%;background:#08090c;border:1px solid var(--line);border-radius:8px;image-rendering:pixelated}
+@media(max-width:500px){.secret-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -70,6 +78,8 @@ body.compact .thread{padding:5px 7px}
       <div class="field"><label for="model">Groq model ID</label><input id="model" value="openai/gpt-oss-120b" autocomplete="off"></div>
       <div class="field"><label for="instructions">System instructions</label><textarea id="instructions" rows="3">You are Oxide, a clear, fast, and helpful AI assistant.</textarea></div>
       <div class="section">Customize your menu</div>
+      <div class="field"><label for="secret-code">Secret menu access code</label><div style="display:flex;gap:8px"><input id="secret-code" type="password" inputmode="numeric" maxlength="7" placeholder="7-digit code" autocomplete="off"><button class="secondary" id="unlock-secret" type="button">Unlock</button></div><span class="help">Enter your code to open the extra OXIDE tools.</span></div>
+
       <div class="field"><label for="app-name">Website / menu name</label><input id="app-name" maxlength="24" value="OXIDE"></div>
       <div class="field"><label for="menu-side">Menu position</label><select id="menu-side"><option value="left">Left side</option><option value="right">Right side</option></select></div>
       <div class="field"><label for="menu-width">Menu width: <span id="menu-width-label">270</span> px</label><input id="menu-width" type="range" min="220" max="380" value="270"></div>
@@ -82,6 +92,45 @@ body.compact .thread{padding:5px 7px}
       <div class="field"><label for="wallpaper">Background image URL (optional)</label><input id="wallpaper" type="url" placeholder="https://example.com/background.jpg"><span class="help">Use a public image URL. Leave blank for a plain color background.</span></div>
     </div>
     <div class="actions"><button class="secondary" id="reset-appearance" type="button">Reset appearance</button><button class="secondary" id="cancel-settings" type="button">Close</button><button class="primary" id="save-settings" type="button">Save settings</button></div>
+  </section>
+</div>
+<div class="secret-backdrop" id="secret-backdrop">
+  <section class="secret-panel" role="dialog" aria-modal="true" aria-labelledby="secret-title">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h2 id="secret-title">OXIDE EXTRA</h2>
+      <button class="secondary" id="close-secret" type="button">Close</button>
+    </div>
+    <p style="color:var(--muted)">Extra tools built into OXIDE.</p>
+    <div class="secret-grid">
+      <button type="button" data-secret-view="arcade-view">🎮 Arcade</button>
+      <button type="button" data-secret-view="code-view">⌨ Code Lab</button>
+      <button type="button" data-secret-view="notes-view">✉ Message Pad</button>
+      <button type="button" data-secret-view="ai-view">✦ OXIDE AI</button>
+    </div>
+    <section class="secret-view" id="arcade-view">
+      <h3>Snake</h3>
+      <p style="color:var(--muted)">Use the arrow keys. Press Start to play.</p>
+      <canvas id="snake-canvas" width="320" height="320"></canvas>
+      <button class="primary" id="snake-start" type="button" style="margin-top:10px">Start / Restart</button>
+    </section>
+    <section class="secret-view" id="code-view">
+      <h3>HTML / JavaScript scratchpad</h3>
+      <textarea id="code-input" spellcheck="false" placeholder="Write HTML here...">&lt;h1&gt;Hello from OXIDE!&lt;/h1&gt;</textarea>
+      <button class="primary" id="run-code" type="button" style="margin-top:10px">Run HTML preview</button>
+      <iframe id="code-preview" title="Code preview" sandbox="allow-scripts" style="width:100%;height:180px;background:white;border:1px solid var(--line);border-radius:8px;margin-top:10px"></iframe>
+    </section>
+    <section class="secret-view" id="notes-view">
+      <h3>Message Pad</h3>
+      <p style="color:var(--muted)">A private note area saved in this browser. It does not send messages to other people.</p>
+      <textarea id="message-pad" placeholder="Write a message or note..."></textarea>
+      <button class="primary" id="save-pad" type="button" style="margin-top:10px">Save note</button>
+      <span id="pad-status" style="margin-left:8px;color:var(--muted)"></span>
+    </section>
+    <section class="secret-view" id="ai-view">
+      <h3>OXIDE AI</h3>
+      <p style="color:var(--muted)">Uses your existing Groq-powered chat. Close this panel and ask your question in the main chat.</p>
+      <button class="primary" id="go-main-ai" type="button">Go to Ask OXIDE</button>
+    </section>
   </section>
 </div>
 <script>
@@ -160,12 +209,7 @@ function renderMessages() {
     const hero=document.createElement("div"); hero.className="hero";
     const h=document.createElement("h1"); h.append("OX",Object.assign(document.createElement("span"),{textContent:"IDE"}));
     const p=document.createElement("p"); p.textContent="A clean workspace for thinking, building, and getting things done.";
-    const cards=document.createElement("div"); cards.className="prompts";
-    ["Explain a difficult topic simply","Help me write or improve code","Give me ideas for a new project","Summarize something for me"].forEach(label=>{
-      const b=document.createElement("button"); b.type="button"; b.className="prompt"; b.textContent=label;
-      b.addEventListener("click",()=>{promptEl.value=label;promptEl.focus();}); cards.append(b);
-    });
-    hero.append(h,p,cards); messagesEl.append(hero); return;
+    hero.append(h,p); messagesEl.append(hero); return;
   }
   t.messages.forEach(m=>addMessage(m.role,m.content));
 }
@@ -232,6 +276,62 @@ $("save-settings").addEventListener("click",()=>{
   appearance={name:$("app-name").value.trim().slice(0,24)||"OXIDE",menuSide:$("menu-side").value,menuWidth:Number($("menu-width").value),compact:$("compact-mode").value==="compact",bg:$("bg-color").value,panel:$("panel-color").value,accent:$("accent-color").value,text:$("text-color").value,wallpaper};
   persist();applyAppearance();$("settings-modal").classList.remove("open");checkStatus();
 });
+
+function openSecretPanel(){
+  $("secret-backdrop").classList.add("open");
+  document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
+}
+function closeSecretPanel(){$("secret-backdrop").classList.remove("open");}
+$("unlock-secret").addEventListener("click",()=>{
+  const code=$("secret-code").value.trim();
+  if(code==="6769420"){openSecretPanel();$("secret-code").value="";}
+  else{alert("That code is not correct.");$("secret-code").focus();}
+});
+$("secret-code").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock-secret").click();});
+$("close-secret").addEventListener("click",closeSecretPanel);
+$("secret-backdrop").addEventListener("click",e=>{if(e.target===$("secret-backdrop"))closeSecretPanel();});
+document.querySelectorAll("[data-secret-view]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
+  $(btn.dataset.secretView).classList.add("active");
+}));
+$("run-code").addEventListener("click",()=>{
+  $("code-preview").srcdoc=$("code-input").value;
+});
+$("message-pad").value=localStorage.getItem("oxide_message_pad")||"";
+$("save-pad").addEventListener("click",()=>{
+  localStorage.setItem("oxide_message_pad",$("message-pad").value);
+  $("pad-status").textContent="Saved in this browser.";
+});
+$("go-main-ai").addEventListener("click",()=>{closeSecretPanel();promptEl.focus();});
+let snakeTimer=null,snakeState=null;
+function drawSnake(){
+  const c=$("snake-canvas"),ctx=c.getContext("2d"),cell=16;
+  ctx.clearRect(0,0,c.width,c.height);
+  ctx.fillStyle="#c6ff00";snakeState.body.forEach(p=>ctx.fillRect(p.x*cell,p.y*cell,cell-2,cell-2));
+  ctx.fillStyle="#087f9f";ctx.fillRect(snakeState.food.x*cell,snakeState.food.y*cell,cell-2,cell-2);
+}
+function startSnake(){
+  clearInterval(snakeTimer);
+  snakeState={body:[{x:9,y:10},{x:8,y:10},{x:7,y:10}],dir:{x:1,y:0},food:{x:14,y:10},over:false};
+  drawSnake();
+  snakeTimer=setInterval(()=>{
+    if(snakeState.over)return;
+    const h={x:snakeState.body[0].x+snakeState.dir.x,y:snakeState.body[0].y+snakeState.dir.y};
+    if(h.x<0||h.y<0||h.x>=20||h.y>=20||snakeState.body.some(p=>p.x===h.x&&p.y===h.y)){snakeState.over=true;clearInterval(snakeTimer);alert("Game over! Press Start / Restart to play again.");return;}
+    snakeState.body.unshift(h);
+    if(h.x===snakeState.food.x&&h.y===snakeState.food.y){
+      snakeState.food={x:Math.floor(Math.random()*20),y:Math.floor(Math.random()*20)};
+    }else snakeState.body.pop();
+    drawSnake();
+  },130);
+}
+$("snake-start").addEventListener("click",startSnake);
+document.addEventListener("keydown",e=>{
+  if(!snakeState||!$("arcade-view").classList.contains("active"))return;
+  const d={ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1},ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0}}[e.key];
+  if(d){e.preventDefault();if(d.x!==-snakeState.dir.x||d.y!==-snakeState.dir.y)snakeState.dir=d;}
+});
+
 applyAppearance();renderAll();checkStatus();
 </script>
 </body>
