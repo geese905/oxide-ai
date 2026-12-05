@@ -22,19 +22,6 @@ const GROQ_BASE = "https://api.groq.com/openai/v1";
 app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
-// Basic per-IP throttle for API routes.
-const requests = new Map();
-app.use("/api/", (req, res, next) => {
-  const key = req.ip || req.socket.remoteAddress || "unknown";
-  const now = Date.now();
-  const entry = requests.get(key) || { count: 0, start: now };
-  if (now - entry.start > 60_000) { entry.count = 0; entry.start = now; }
-  entry.count += 1;
-  requests.set(key, entry);
-  if (entry.count > 30) return res.status(429).json({ error: "Too many requests. Wait one minute and try again." });
-  next();
-});
-
 const messagingReady = attachMessaging(app);
 const multiplayerReady = attachMultiplayer(app);
 
