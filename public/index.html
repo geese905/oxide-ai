@@ -524,10 +524,10 @@ body.phone-mode .network-indicators{gap:7px}
     <section class="secret-view" id="mp3-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE MP3 Player</h3>
-      <p style="color:var(--muted)">Upload up to 100 songs to your private cloud library. Create albums, build custom artwork for their covers, and browse them in Cover Flow.</p>
+      <p style="color:var(--muted)">Upload songs to your private cloud library with no fixed song or album count. Create albums, build custom artwork for their covers, and browse them in Cover Flow.</p>
       <div class="msg-inline" style="flex-wrap:wrap;margin:12px 0"><button class="secondary" id="open-music-studio" type="button">Open Music Studio</button></div>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
-      <p style="margin:4px 0;color:var(--muted);font-size:12px">Up to 50 MB per song · 500 MB total cloud storage per account.</p>
+      <p style="margin:4px 0;color:var(--muted);font-size:12px">Up to 50 MB per song. Song and album counts are not capped; available cloud capacity depends on your hosting storage.</p>
       <div class="coverflow-shell">
         <div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="coverflow-position">0 / 0</span></div>
         <div id="mp3-coverflow" class="coverflow" aria-label="Album cover carousel"><div class="coverflow-empty">Your album covers will appear here.</div></div>
@@ -563,7 +563,7 @@ body.phone-mode .network-indicators{gap:7px}
       </div>
     </section>
     <section class="music-studio-page" id="music-tab-flow">
-      <div class="coverflow-shell"><div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="studio-coverflow-position">0 / 0</span></div><div id="studio-coverflow" class="coverflow"></div><div class="coverflow-controls"><button class="secondary" id="studio-flow-prev" type="button">Prev album</button><button class="secondary" id="studio-flow-next" type="button">Next album</button></div></div>
+      <div class="coverflow-shell"><div class="coverflow-heading"><strong id="studio-flow-title">ALBUM COVER FLOW</strong><span id="studio-coverflow-position">0 / 0</span></div><button class="secondary" id="studio-flow-back" type="button" hidden>← All albums</button><div id="studio-coverflow" class="coverflow"></div><div class="coverflow-controls"><button class="secondary" id="studio-flow-prev" type="button">Prev album</button><button class="secondary" id="studio-flow-next" type="button">Next album</button></div><p id="studio-flow-note" style="color:var(--muted);font-size:12px">Select an album to open its songs.</p></div>
     </section>
     <section class="music-studio-page" id="music-tab-emblem">
       <div class="emblem-editor paint-editor">
@@ -1071,7 +1071,7 @@ $("coverflow-next").addEventListener("click",()=>{if(cloudAudioTracks.length)pla
 
 
 // OXIDE Music Studio: private albums, album Cover Flow, and editable emblem layers.
-let musicAlbums=[],activeMusicAlbumId=null,studioFlowIndex=0,emblemLayers=[],emblemSelected=-1,emblemMode="select",emblemBackground="#101820",emblemDrawing=null,emblemBaseImage=null;
+let musicAlbums=[],activeMusicAlbumId=null,studioFlowIndex=0,studioAlbumId=null,studioAlbumTrackIds=[],studioAlbumTrackIndex=0,emblemLayers=[],emblemSelected=-1,emblemMode="select",emblemBackground="#101820",emblemDrawing=null,emblemBaseImage=null;
 const emblemCanvas=$("emblem-canvas"),emblemCtx=emblemCanvas?.getContext("2d");
 function openMusicStudio(){ $("music-studio-overlay").classList.add("open");$("music-studio-overlay").setAttribute("aria-hidden","false");loadMusicAlbums(); }
 function closeMusicStudio(){ $("music-studio-overlay").classList.remove("open");$("music-studio-overlay").setAttribute("aria-hidden","true"); }
@@ -1115,13 +1115,55 @@ $("save-album-songs").addEventListener("click",async()=>{
  try{const r=await fetch("/api/account/music/albums/"+a.id,{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:a.name,track_ids:ids,cover_data:a.cover_data||""})});const d=await r.json();if(!r.ok)throw new Error(d.error);Object.assign(a,d.album);renderMusicAlbums();$("music-album-description").textContent="Saved "+ids.length+" songs in this album.";}catch(e){$("music-album-description").textContent=e.message;}
 });
 $("new-music-album").addEventListener("click",()=>{activeMusicAlbumId=null;emblemLayers=[];emblemSelected=-1;emblemBaseImage=null;$("emblem-album-name").value="";$("emblem-note").textContent="Design a cover, then save your new album.";renderEmblem();document.querySelector('[data-music-tab="emblem"]').click();});
-function renderStudioCoverflow(){
- const root=$("studio-coverflow");if(!root)return;root.replaceChildren();$("studio-coverflow-position").textContent=musicAlbums.length?(studioFlowIndex+1)+" / "+musicAlbums.length:"0 / 0";
- if(!musicAlbums.length){root.textContent="Create an album to start your Cover Flow.";return;}
- musicAlbums.forEach((a,i)=>{const b=document.createElement("button");b.type="button";b.className="coverflow-card"+(i===studioFlowIndex?" active":"");const off=i-studioFlowIndex;b.style.transform="translateX("+Math.max(-2,Math.min(2,off))*104+"px) translateZ("+(-Math.abs(off)*95)+"px) rotateY("+Math.max(-2,Math.min(2,off))*-27+"deg) scale("+(i===studioFlowIndex?1:.78)+")";b.style.opacity=Math.abs(off)>2?"0":String(1-Math.abs(off)*.19);b.style.zIndex=String(20-Math.abs(off));if(a.cover_data){const img=document.createElement("img");img.src=a.cover_data;img.alt=a.name+" cover";img.style.objectFit="contain";b.append(img);}else{const t=document.createElement("div");t.className="coverflow-fallback";t.textContent=a.name;b.append(t);}b.addEventListener("click",()=>{studioFlowIndex=i;renderStudioCoverflow();selectMusicAlbum(a.id);document.querySelector('[data-music-tab="albums"]').click();});root.append(b);});
+function studioAlbumTracks(){
+ const album=musicAlbums.find(a=>Number(a.id)===Number(studioAlbumId));
+ if(!album)return [];
+ const ids=new Set((album.track_ids||[]).map(String));
+ return cloudAudioTracks.filter(track=>ids.has(String(track.id)));
 }
-$("studio-flow-prev").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex-1+musicAlbums.length)%musicAlbums.length;renderStudioCoverflow();}});
-$("studio-flow-next").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex+1)%musicAlbums.length;renderStudioCoverflow();}});
+function renderStudioCoverflow(){
+ const root=$("studio-coverflow");if(!root)return;root.replaceChildren();
+ const back=$("studio-flow-back"),title=$("studio-flow-title"),note=$("studio-flow-note");
+ if(studioAlbumId!==null){
+  const album=musicAlbums.find(a=>Number(a.id)===Number(studioAlbumId));
+  const tracks=studioAlbumTracks();
+  if(!album){studioAlbumId=null;studioAlbumTrackIds=[];return renderStudioCoverflow();}
+  back.hidden=false;title.textContent=album.name.toUpperCase()+" · SONGS";
+  $("studio-coverflow-position").textContent=tracks.length?(studioAlbumTrackIndex+1)+" / "+tracks.length:"0 / 0";
+  $("studio-flow-prev").textContent="Prev song";$("studio-flow-next").textContent="Next song";
+  note.textContent=tracks.length?"Select a song to play it. Playback continues through this album.":"This album has no songs yet. Add songs in the Albums tab.";
+  if(!tracks.length){root.textContent="No songs in this album yet.";return;}
+  tracks.forEach((track,i)=>{
+   const b=document.createElement("button");b.type="button";b.className="coverflow-card"+(i===studioAlbumTrackIndex?" active":"");
+   const off=i-studioAlbumTrackIndex;b.style.transform="translateX("+Math.max(-2,Math.min(2,off))*104+"px) translateZ("+(-Math.abs(off)*95)+"px) rotateY("+Math.max(-2,Math.min(2,off))*-27+"deg) scale("+(i===studioAlbumTrackIndex?1:.78)+")";
+   b.style.opacity=Math.abs(off)>2?"0":String(1-Math.abs(off)*.19);b.style.zIndex=String(20-Math.abs(off));b.setAttribute("aria-label","Play "+track.filename);
+   const cover=coverForTrack(track);
+   if(cover){const img=document.createElement("img");img.src=cover;img.alt=track.filename+" cover";img.style.objectFit="contain";b.append(img);}
+   else{const t=document.createElement("div");t.className="coverflow-fallback";t.textContent=(track.filename||"Song").replace(/\.[^.]+$/,"");b.append(t);}
+   if(Math.abs(off)<=2)loadTrackCover(track,b);
+   b.addEventListener("click",()=>playStudioAlbumTrack(i));root.append(b);
+  });
+  return;
+ }
+ back.hidden=true;title.textContent="ALBUM COVER FLOW";
+ $("studio-flow-prev").textContent="Prev album";$("studio-flow-next").textContent="Next album";
+ $("studio-coverflow-position").textContent=musicAlbums.length?(studioFlowIndex+1)+" / "+musicAlbums.length:"0 / 0";
+ note.textContent="Select an album to open its songs and start playback.";
+ if(!musicAlbums.length){root.textContent="Create an album to start your Cover Flow.";return;}
+ musicAlbums.forEach((a,i)=>{const b=document.createElement("button");b.type="button";b.className="coverflow-card"+(i===studioFlowIndex?" active":"");const off=i-studioFlowIndex;b.style.transform="translateX("+Math.max(-2,Math.min(2,off))*104+"px) translateZ("+(-Math.abs(off)*95)+"px) rotateY("+Math.max(-2,Math.min(2,off))*-27+"deg) scale("+(i===studioFlowIndex?1:.78)+")";b.style.opacity=Math.abs(off)>2?"0":String(1-Math.abs(off)*.19);b.style.zIndex=String(20-Math.abs(off));if(a.cover_data){const img=document.createElement("img");img.src=a.cover_data;img.alt=a.name+" cover";img.style.objectFit="contain";b.append(img);}else{const t=document.createElement("div");t.className="coverflow-fallback";t.textContent=a.name;b.append(t);}b.addEventListener("click",()=>{studioFlowIndex=i;studioAlbumId=Number(a.id);studioAlbumTrackIndex=0;studioAlbumTrackIds=studioAlbumTracks().map(t=>String(t.id));renderStudioCoverflow();if(studioAlbumTrackIds.length)playStudioAlbumTrack(0);});root.append(b);});
+}
+function playStudioAlbumTrack(index){
+ const tracks=studioAlbumTracks();if(!tracks.length)return;
+ studioAlbumTrackIndex=(index+tracks.length)%tracks.length;
+ const track=tracks[studioAlbumTrackIndex],globalIndex=cloudAudioTracks.findIndex(t=>String(t.id)===String(track.id));
+ studioAlbumTrackIds=tracks.map(t=>String(t.id));
+ if(globalIndex>=0)playCloudTrack(globalIndex);
+ $("studio-flow-note").textContent="Playing "+track.filename+" · "+(studioAlbumTrackIndex+1)+" of "+tracks.length;
+ renderStudioCoverflow();
+}
+$("studio-flow-back").addEventListener("click",()=>{studioAlbumId=null;studioAlbumTrackIds=[];renderStudioCoverflow();});
+$("studio-flow-prev").addEventListener("click",()=>{if(studioAlbumId!==null){playStudioAlbumTrack(studioAlbumTrackIndex-1);}else if(musicAlbums.length){studioFlowIndex=(studioFlowIndex-1+musicAlbums.length)%musicAlbums.length;renderStudioCoverflow();}});
+$("studio-flow-next").addEventListener("click",()=>{if(studioAlbumId!==null){playStudioAlbumTrack(studioAlbumTrackIndex+1);}else if(musicAlbums.length){studioFlowIndex=(studioFlowIndex+1)%musicAlbums.length;renderStudioCoverflow();}});
 function renderEmblem(){
  if(!emblemCtx)return;const c=emblemCanvas;emblemCtx.clearRect(0,0,c.width,c.height);emblemCtx.fillStyle=emblemBackground;emblemCtx.fillRect(0,0,c.width,c.height);
  
@@ -1228,6 +1270,7 @@ async function loadCloudAudio(){
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||"Could not load cloud songs.");
     cloudAudioTracks=data.tracks||[];
+    if(studioAlbumId!==null){studioAlbumTrackIds=studioAlbumTracks().map(t=>String(t.id));studioAlbumTrackIndex=Math.max(0,Math.min(studioAlbumTrackIndex,Math.max(0,studioAlbumTrackIds.length-1)));}
     for(const url of mp3CoverUrls.values())if(url)URL.revokeObjectURL(url);
     mp3CoverUrls.clear();mp3CoverLoading.clear();
     renderCoverflow();
@@ -1262,10 +1305,10 @@ $("mp3-files").addEventListener("change",async()=>{
   await loadCloudAudio();
   if(uploaded===files.length)$("mp3-note").textContent="Uploaded "+uploaded+" song(s) to your OXIDE cloud library.";
 });
-function advanceMp3(direction){if(!cloudAudioTracks.length)return;const next=mp3Index+direction;if(next>=0&&next<cloudAudioTracks.length)playCloudTrack(next);else if($("mp3-repeat").checked)playCloudTrack((next+cloudAudioTracks.length)%cloudAudioTracks.length);}
+function advanceMp3(direction){if(studioAlbumId!==null){playStudioAlbumTrack(studioAlbumTrackIndex+direction);return;}if(!cloudAudioTracks.length)return;const next=mp3Index+direction;if(next>=0&&next<cloudAudioTracks.length)playCloudTrack(next);else if($("mp3-repeat").checked)playCloudTrack((next+cloudAudioTracks.length)%cloudAudioTracks.length);}
 $("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
 $("mp3-next").addEventListener("click",()=>advanceMp3(1));
-$("mp3-audio").addEventListener("ended",()=>{if(mp3Index+1<cloudAudioTracks.length)playCloudTrack(mp3Index+1);else if($("mp3-repeat").checked&&cloudAudioTracks.length)playCloudTrack(0);});
+$("mp3-audio").addEventListener("ended",()=>{if(studioAlbumId!==null){const albumTracks=studioAlbumTracks();if(studioAlbumTrackIndex+1<albumTracks.length)playStudioAlbumTrack(studioAlbumTrackIndex+1);else if($("mp3-repeat").checked&&albumTracks.length)playStudioAlbumTrack(0);return;}if(mp3Index+1<cloudAudioTracks.length)playCloudTrack(mp3Index+1);else if($("mp3-repeat").checked&&cloudAudioTracks.length)playCloudTrack(0);});
 // Cloud MP3 playback and playlist controls are handled by the cloud-library code above.
 function openCodePreview(source,title="OXIDE · CODE LAB PREVIEW"){
   $("preview-overlay-title").textContent=title;
