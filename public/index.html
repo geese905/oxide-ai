@@ -270,7 +270,7 @@ body.phone-mode .network-indicators{gap:7px}
 #msg-call-videos video{width:100%;height:100%;max-height:100%;object-fit:contain;background:#141820;border-radius:8px}
 #msg-call-controls{display:flex;justify-content:center;gap:8px;padding:10px}
 @media(max-width:600px){#msg-call-overlay{padding:0}#msg-call-dialog{width:100%;height:100dvh;border-radius:0}#msg-call-videos{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-</style>
+#music-studio-overlay{position:fixed;inset:0;z-index:105;display:none;flex-direction:column;background:#090b10;color:#f1f3f7}#music-studio-overlay.open{display:flex}.music-studio-tabs{display:flex;gap:8px;padding:10px 14px;background:#111720;border-bottom:1px solid var(--line);overflow-x:auto}.music-studio-tabs button.active{border-color:var(--acid);color:var(--acid)}.music-studio-body{overflow:auto;flex:1;padding:16px;min-height:0}.music-studio-page{display:none}.music-studio-page.active{display:block}.music-studio-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.music-studio-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.emblem-editor{display:grid;grid-template-columns:minmax(240px,1fr) minmax(230px,340px);gap:16px;max-width:1100px;margin:auto}.emblem-canvas-wrap{width:min(100%,620px);margin:auto;aspect-ratio:1;background:#080b10;border:1px solid var(--line);border-radius:12px;overflow:hidden}.emblem-canvas-wrap canvas{width:100%;height:100%;display:block;touch-action:none}.emblem-tools{display:flex;flex-direction:column;gap:10px}.emblem-tools label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}.emblem-tools input:not([type=color]):not([type=range]){width:100%;padding:9px;background:#0c1118;border:1px solid var(--line);border-radius:7px;color:inherit}.emblem-tools input[type=color]{width:100%;height:36px}.emblem-layer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px;border:1px solid var(--line);border-radius:7px;cursor:pointer}.emblem-layer.selected{border-color:var(--acid)}@media(max-width:700px){.music-studio-columns,.emblem-editor{grid-template-columns:1fr}.music-studio-body{padding:10px}#music-studio-overlay .preview-topbar{height:50px;flex-basis:50px;padding:6px 10px}}</style>
 </head>
 <body>
 <aside class="sidebar" id="sidebar">
@@ -506,7 +506,8 @@ body.phone-mode .network-indicators{gap:7px}
     <section class="secret-view" id="mp3-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE MP3 Player</h3>
-      <p style="color:var(--muted)">Upload your songs to your private OXIDE cloud music library. Songs and their embedded album art are saved together in your private cloud library. Maximum 15 MB per file and 100 MB total per account.</p>
+      <p style="color:var(--muted)">Upload up to 100 songs to your private cloud library. Create albums, build custom BO2-style emblems for their covers, and browse them in Cover Flow.</p>
+      <div class="msg-inline" style="flex-wrap:wrap;margin:12px 0"><button class="secondary" id="open-music-studio" type="button">Open Music Studio</button></div>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
       <p style="margin:4px 0;color:var(--muted);font-size:12px">Up to 50 MB per song · 500 MB total cloud storage per account.</p>
       <div class="coverflow-shell">
@@ -525,6 +526,45 @@ body.phone-mode .network-indicators{gap:7px}
       <p id="mp3-note" role="status" style="color:var(--muted);font-size:12px">Sign in, then choose audio files to upload them to your cloud library.</p>
     </section>
   </section>
+</div>
+<div id="music-studio-overlay" aria-hidden="true">
+  <div class="preview-topbar">
+    <strong>OXIDE · MUSIC STUDIO</strong>
+    <div style="display:flex;gap:8px;align-items:center"><button class="secondary" id="close-music-studio" type="button">✕ Close</button></div>
+  </div>
+  <div class="music-studio-tabs">
+    <button class="secondary active" data-music-tab="albums" type="button">Albums</button>
+    <button class="secondary" data-music-tab="flow" type="button">Cover Flow</button>
+    <button class="secondary" data-music-tab="emblem" type="button">Emblem Studio</button>
+  </div>
+  <div class="music-studio-body">
+    <section class="music-studio-page active" id="music-tab-albums">
+      <div class="music-studio-columns">
+        <div class="game-lobby"><div class="music-studio-heading"><strong>Your albums</strong><button class="secondary" id="new-music-album" type="button">＋ Create album</button></div><div id="music-album-list" class="game-room-list"></div></div>
+        <div class="game-lobby"><strong id="music-album-title">Select an album</strong><p id="music-album-description" style="color:var(--muted)">Choose an album to manage its songs.</p><div id="music-album-songs" class="game-room-list"></div><button class="secondary" id="save-album-songs" type="button">Save song selection</button></div>
+      </div>
+    </section>
+    <section class="music-studio-page" id="music-tab-flow">
+      <div class="coverflow-shell"><div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="studio-coverflow-position">0 / 0</span></div><div id="studio-coverflow" class="coverflow"></div><div class="coverflow-controls"><button class="secondary" id="studio-flow-prev" type="button">Prev album</button><button class="secondary" id="studio-flow-next" type="button">Next album</button></div></div>
+    </section>
+    <section class="music-studio-page" id="music-tab-emblem">
+      <div class="emblem-editor">
+        <div class="emblem-canvas-wrap"><canvas id="emblem-canvas" width="512" height="512"></canvas></div>
+        <div class="emblem-tools">
+          <label>Album name<input id="emblem-album-name" maxlength="80" placeholder="My album"></label>
+          <label>Selected layer text<input id="emblem-text" maxlength="32" placeholder="Your text"></label>
+          <label>Color<input id="emblem-color" type="color" value="#c6ff00"></label>
+          <label>Background<input id="emblem-background" type="color" value="#101820"></label>
+          <label>Brush / shape size<input id="emblem-size" type="range" min="4" max="180" value="90"></label>
+          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-add-text" type="button">＋ Text layer</button><button class="secondary" id="emblem-add-shape" type="button">＋ Shape layer</button><button class="secondary" id="emblem-brush" type="button">Draw</button></div>
+          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-layer-up" type="button">Layer up</button><button class="secondary" id="emblem-layer-down" type="button">Layer down</button><button class="secondary" id="emblem-layer-delete" type="button">Delete layer</button></div>
+          <div id="emblem-layer-list" class="game-room-list"></div>
+          <button id="save-emblem-album" type="button">Save album + custom cover</button>
+          <p id="emblem-note" role="status" style="color:var(--muted);font-size:12px">Build your cover with editable text, shapes, and freehand layers.</p>
+        </div>
+      </div>
+    </section>
+  </div>
 </div>
 <div id="code-preview-overlay" aria-hidden="true">
   <div class="preview-topbar">
@@ -993,6 +1033,102 @@ function renderCoverflow(){
 }
 $("coverflow-prev").addEventListener("click",()=>{if(cloudAudioTracks.length)playCloudTrack((mp3Index-1+cloudAudioTracks.length)%cloudAudioTracks.length);});
 $("coverflow-next").addEventListener("click",()=>{if(cloudAudioTracks.length)playCloudTrack((mp3Index+1)%cloudAudioTracks.length);});
+
+
+// OXIDE Music Studio: private albums, album Cover Flow, and editable emblem layers.
+let musicAlbums=[],activeMusicAlbumId=null,studioFlowIndex=0,emblemLayers=[],emblemSelected=-1,emblemMode="select",emblemBackground="#101820",emblemDrawing=null;
+const emblemCanvas=$("emblem-canvas"),emblemCtx=emblemCanvas?.getContext("2d");
+function openMusicStudio(){ $("music-studio-overlay").classList.add("open");$("music-studio-overlay").setAttribute("aria-hidden","false");loadMusicAlbums(); }
+function closeMusicStudio(){ $("music-studio-overlay").classList.remove("open");$("music-studio-overlay").setAttribute("aria-hidden","true"); }
+$("open-music-studio").addEventListener("click",openMusicStudio);
+$("close-music-studio").addEventListener("click",closeMusicStudio);
+$("music-studio-overlay").addEventListener("click",e=>{if(e.target===$("music-studio-overlay"))closeMusicStudio();});
+document.querySelectorAll("[data-music-tab]").forEach(button=>button.addEventListener("click",()=>{
+ document.querySelectorAll("[data-music-tab]").forEach(b=>b.classList.toggle("active",b===button));
+ document.querySelectorAll(".music-studio-page").forEach(p=>p.classList.toggle("active",p.id==="music-tab-"+button.dataset.musicTab));
+ if(button.dataset.musicTab==="flow")renderStudioCoverflow();
+}));
+async function loadMusicAlbums(){
+ if(!oxideAccount){$("music-album-list").textContent="Sign in to create and save albums.";return;}
+ try{const r=await fetch("/api/account/music/albums",{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load albums.");musicAlbums=d.albums||[];renderMusicAlbums();renderStudioCoverflow();}
+ catch(e){$("music-album-list").textContent=e.message;}
+}
+function renderMusicAlbums(){
+ const root=$("music-album-list");root.replaceChildren();
+ if(!musicAlbums.length){root.textContent="No albums yet. Create one to get started.";return;}
+ musicAlbums.forEach(album=>{
+  const b=document.createElement("button");b.type="button";b.className="game-room-card";b.style.textAlign="left";b.style.display="flex";b.style.alignItems="center";b.style.gap="10px";b.style.width="100%";
+  if(album.cover_data){const img=document.createElement("img");img.src=album.cover_data;img.style.cssText="width:52px;height:52px;object-fit:cover;border-radius:6px";b.append(img);}
+  const label=document.createElement("span");label.textContent=album.name+" · "+(album.track_ids||[]).length+" songs";b.append(label);b.addEventListener("click",()=>selectMusicAlbum(album.id));root.append(b);
+ });
+}
+function selectMusicAlbum(id){
+ activeMusicAlbumId=Number(id);const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;
+ $("music-album-title").textContent=a.name;$("music-album-description").textContent="Select the songs that belong in this album.";
+ const root=$("music-album-songs");root.replaceChildren();
+ cloudAudioTracks.forEach(track=>{
+  const label=document.createElement("label");label.style.cssText="display:flex;gap:8px;align-items:center;padding:7px;border-bottom:1px solid var(--line)";
+  const cb=document.createElement("input");cb.type="checkbox";cb.value=track.id;cb.checked=(a.track_ids||[]).map(String).includes(String(track.id));
+  const span=document.createElement("span");span.textContent=track.filename;label.append(cb,span);root.append(label);
+ });
+}
+$("save-album-songs").addEventListener("click",async()=>{
+ const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;
+ const ids=[...$("music-album-songs").querySelectorAll("input:checked")].map(x=>Number(x.value));
+ try{const r=await fetch("/api/account/music/albums/"+a.id,{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:a.name,track_ids:ids,cover_data:a.cover_data||""})});const d=await r.json();if(!r.ok)throw new Error(d.error);Object.assign(a,d.album);renderMusicAlbums();$("music-album-description").textContent="Saved "+ids.length+" songs in this album.";}catch(e){$("music-album-description").textContent=e.message;}
+});
+$("new-music-album").addEventListener("click",()=>{emblemLayers=[];emblemSelected=-1;$("emblem-album-name").value="";$("emblem-note").textContent="Design a cover, then save your new album.";renderEmblem();document.querySelector('[data-music-tab="emblem"]').click();});
+function renderStudioCoverflow(){
+ const root=$("studio-coverflow");if(!root)return;root.replaceChildren();$("studio-coverflow-position").textContent=musicAlbums.length?(studioFlowIndex+1)+" / "+musicAlbums.length:"0 / 0";
+ if(!musicAlbums.length){root.textContent="Create an album to start your Cover Flow.";return;}
+ musicAlbums.forEach((a,i)=>{const b=document.createElement("button");b.type="button";b.className="coverflow-card"+(i===studioFlowIndex?" active":"");const off=i-studioFlowIndex;b.style.transform="translateX("+Math.max(-2,Math.min(2,off))*104+"px) translateZ("+(-Math.abs(off)*95)+"px) rotateY("+Math.max(-2,Math.min(2,off))*-27+"deg) scale("+(i===studioFlowIndex?1:.78)+")";b.style.opacity=Math.abs(off)>2?"0":String(1-Math.abs(off)*.19);b.style.zIndex=String(20-Math.abs(off));if(a.cover_data){const img=document.createElement("img");img.src=a.cover_data;img.alt=a.name+" cover";b.append(img);}else{const t=document.createElement("div");t.className="coverflow-fallback";t.textContent=a.name;b.append(t);}b.addEventListener("click",()=>{studioFlowIndex=i;renderStudioCoverflow();selectMusicAlbum(a.id);document.querySelector('[data-music-tab="albums"]').click();});root.append(b);});
+}
+$("studio-flow-prev").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex-1+musicAlbums.length)%musicAlbums.length;renderStudioCoverflow();}});
+$("studio-flow-next").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex+1)%musicAlbums.length;renderStudioCoverflow();}});
+function renderEmblem(){
+ if(!emblemCtx)return;const c=emblemCanvas;emblemCtx.clearRect(0,0,c.width,c.height);emblemCtx.fillStyle=emblemBackground;emblemCtx.fillRect(0,0,c.width,c.height);
+ emblemCtx.strokeStyle="#ffffff18";emblemCtx.lineWidth=1;for(let n=0;n<=512;n+=32){emblemCtx.beginPath();emblemCtx.moveTo(n,0);emblemCtx.lineTo(n,512);emblemCtx.stroke();emblemCtx.beginPath();emblemCtx.moveTo(0,n);emblemCtx.lineTo(512,n);emblemCtx.stroke();}
+ emblemLayers.forEach((layer,i)=>{emblemCtx.save();emblemCtx.translate(layer.x,layer.y);emblemCtx.rotate((layer.rotation||0)*Math.PI/180);emblemCtx.fillStyle=layer.color;emblemCtx.strokeStyle=layer.color;emblemCtx.lineWidth=layer.size/12;
+  if(layer.type==="text"){emblemCtx.font="900 "+layer.size+"px Impact, sans-serif";emblemCtx.textAlign="center";emblemCtx.textBaseline="middle";emblemCtx.shadowColor=layer.color;emblemCtx.shadowBlur=8;emblemCtx.fillText(layer.text||"OXIDE",0,0,440);}
+  else if(layer.type==="circle"){emblemCtx.beginPath();emblemCtx.arc(0,0,layer.size/2,0,Math.PI*2);emblemCtx.fill();}
+  else if(layer.type==="triangle"){emblemCtx.beginPath();emblemCtx.moveTo(0,-layer.size/2);emblemCtx.lineTo(layer.size/2,layer.size/2);emblemCtx.lineTo(-layer.size/2,layer.size/2);emblemCtx.closePath();emblemCtx.fill();}
+  else if(layer.type==="square"){emblemCtx.fillRect(-layer.size/2,-layer.size/2,layer.size,layer.size);}
+  else if(layer.type==="star"){emblemCtx.beginPath();for(let k=0;k<10;k++){const rad=k%2?layer.size*.22:layer.size*.5,ang=-Math.PI/2+k*Math.PI/5;const x=Math.cos(ang)*rad,y=Math.sin(ang)*rad;k?emblemCtx.lineTo(x,y):emblemCtx.moveTo(x,y);}emblemCtx.closePath();emblemCtx.fill();}
+  else if(layer.type==="draw"){emblemCtx.lineCap="round";emblemCtx.lineJoin="round";emblemCtx.lineWidth=layer.size;emblemCtx.beginPath();(layer.points||[]).forEach((p,j)=>j?emblemCtx.lineTo(p.x-layer.x,p.y-layer.y):emblemCtx.moveTo(p.x-layer.x,p.y-layer.y));emblemCtx.stroke();}
+  if(i===emblemSelected){emblemCtx.strokeStyle="#ffffff";emblemCtx.lineWidth=2;emblemCtx.setLineDash([7,5]);emblemCtx.strokeRect(-layer.size*.58,-layer.size*.58,layer.size*1.16,layer.size*1.16);}
+  emblemCtx.restore();
+ });
+ const list=$("emblem-layer-list");list.replaceChildren();emblemLayers.forEach((l,i)=>{const b=document.createElement("button");b.type="button";b.className="emblem-layer"+(i===emblemSelected?" selected":"");b.textContent=(i+1)+". "+(l.type==="text"?(l.text||"Text"):l.type);b.addEventListener("click",()=>{emblemSelected=i;renderEmblem();});list.append(b);});
+}
+function addEmblemLayer(type){
+ const size=Number($("emblem-size").value),color=$("emblem-color").value;
+ const layer={type,x:256,y:256,size,color,rotation:0};
+ if(type==="text")layer.text=$("emblem-text").value||"YOUR TEXT";
+ if(type==="draw")layer.points=[];
+ emblemLayers.push(layer);emblemSelected=emblemLayers.length-1;renderEmblem();
+}
+$("emblem-add-text").addEventListener("click",()=>addEmblemLayer("text"));
+$("emblem-add-shape").addEventListener("click",()=>{const type=prompt("Shape: circle, square, triangle, or star","star");if(["circle","square","triangle","star"].includes((type||"").toLowerCase()))addEmblemLayer(type.toLowerCase());});
+$("emblem-brush").addEventListener("click",()=>{emblemMode=emblemMode==="draw"?"select":"draw";$("emblem-brush").textContent=emblemMode==="draw"?"Drawing: ON":"Draw";});
+$("emblem-layer-up").addEventListener("click",()=>{if(emblemSelected>=0&&emblemSelected<emblemLayers.length-1){[emblemLayers[emblemSelected],emblemLayers[emblemSelected+1]]=[emblemLayers[emblemSelected+1],emblemLayers[emblemSelected]];emblemSelected++;renderEmblem();}});
+$("emblem-layer-down").addEventListener("click",()=>{if(emblemSelected>0){[emblemLayers[emblemSelected],emblemLayers[emblemSelected-1]]=[emblemLayers[emblemSelected-1],emblemLayers[emblemSelected]];emblemSelected--;renderEmblem();}});
+$("emblem-layer-delete").addEventListener("click",()=>{if(emblemSelected>=0){emblemLayers.splice(emblemSelected,1);emblemSelected=Math.min(emblemSelected,emblemLayers.length-1);renderEmblem();}});
+$("emblem-background").addEventListener("input",e=>{emblemBackground=e.target.value;renderEmblem();});
+$("emblem-color").addEventListener("input",()=>{if(emblemSelected>=0){emblemLayers[emblemSelected].color=$("emblem-color").value;renderEmblem();}});
+$("emblem-text").addEventListener("input",()=>{if(emblemSelected>=0&&emblemLayers[emblemSelected].type==="text"){emblemLayers[emblemSelected].text=$("emblem-text").value;renderEmblem();}});
+$("emblem-size").addEventListener("input",()=>{if(emblemSelected>=0){emblemLayers[emblemSelected].size=Number($("emblem-size").value);renderEmblem();}});
+function emblemPoint(e){const r=emblemCanvas.getBoundingClientRect();return{x:(e.clientX-r.left)*512/r.width,y:(e.clientY-r.top)*512/r.height};}
+emblemCanvas.addEventListener("pointerdown",e=>{const p=emblemPoint(e);emblemCanvas.setPointerCapture(e.pointerId);if(emblemMode==="draw"){addEmblemLayer("draw");emblemDrawing=emblemLayers[emblemSelected];emblemDrawing.points.push(p);renderEmblem();}else{let found=-1;for(let i=emblemLayers.length-1;i>=0;i--){const l=emblemLayers[i];if(Math.abs(p.x-l.x)<l.size*.65&&Math.abs(p.y-l.y)<l.size*.65){found=i;break;}}emblemSelected=found;emblemDrawing=found>=0?{layer:emblemLayers[found],start:p,origin:{x:emblemLayers[found].x,y:emblemLayers[found].y}}:null;renderEmblem();}});
+emblemCanvas.addEventListener("pointermove",e=>{if(!emblemDrawing)return;const p=emblemPoint(e);if(emblemMode==="draw"&&emblemDrawing.points)emblemDrawing.points.push(p);else if(emblemDrawing.layer){emblemDrawing.layer.x=emblemDrawing.origin.x+p.x-emblemDrawing.start.x;emblemDrawing.layer.y=emblemDrawing.origin.y+p.y-emblemDrawing.start.y;}renderEmblem();});
+emblemCanvas.addEventListener("pointerup",()=>{emblemDrawing=null;});
+$("save-emblem-album").addEventListener("click",async()=>{
+ if(!oxideAccount){$("emblem-note").textContent="Sign in to save albums to your cloud account.";return;}
+ const name=$("emblem-album-name").value.trim();if(!name){$("emblem-note").textContent="Enter an album name first.";return;}
+ const cover=emblemCanvas.toDataURL("image/png");const existing=musicAlbums.find(a=>Number(a.id)===activeMusicAlbumId);
+ const ids=existing?(existing.track_ids||[]):[];
+ try{const url=existing?"/api/account/music/albums/"+existing.id:"/api/account/music/albums";const r=await fetch(url,{method:existing?"PUT":"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,track_ids:ids,cover_data:cover})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save album.");if(existing)Object.assign(existing,d.album);else musicAlbums.unshift(d.album);activeMusicAlbumId=Number(d.album.id);renderMusicAlbums();renderStudioCoverflow();$("emblem-note").textContent="Album and custom emblem saved to your private OXIDE account.";}catch(e){$("emblem-note").textContent=e.message;}
+});
+renderEmblem();
 
 function clearMp3Urls(){mp3Urls.forEach(url=>URL.revokeObjectURL(url));mp3Urls=[];}
 function playMp3Item(index){
