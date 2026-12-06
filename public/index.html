@@ -477,11 +477,10 @@ body.phone-mode .network-indicators{gap:7px}
     <section class="secret-view" id="youtube-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>YouTube</h3>
-      <p style="color:var(--muted)">Use the shared OXIDE YouTube player for videos, Shorts, and playlists. Playback stays inside this page. If your browser already has a YouTube session and allows embedded cookies, the player may use that same account.</p>
-      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video, Shorts, or playlist URL"><button class="primary" id="youtube-load" type="button">Play inside OXIDE</button><button class="secondary" id="youtube-save" type="button">Save link</button></div>
+      <p style="color:var(--muted)">YouTube links are handled by OXIDE Browser and opened on the official YouTube website. OXIDE does not embed the YouTube player or ask for your Google password.</p>
+      <div class="msg-inline"><input id="youtube-url" placeholder="YouTube video, Shorts, or playlist URL"><button class="primary" id="youtube-load" type="button">Open in OXIDE Browser</button><button class="secondary" id="youtube-save" type="button">Save link</button></div>
       <div class="game-lobby"><strong>Saved videos & playlists</strong><div id="youtube-saved-list" class="game-room-list" style="margin-top:8px"></div></div>
-      <iframe id="youtube-frame" title="Shared YouTube player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#08090c"></iframe>
-      <p id="youtube-note" role="status" style="color:var(--muted);font-size:12px">Your Google password is never requested or stored by OXIDE. Google sign-in cannot be safely embedded as a normal webpage inside this player.</p>
+      <p id="youtube-note" role="status" style="color:var(--muted);font-size:12px">YouTube blocks in-app page framing, so OXIDE opens the official site in a separate browser tab without an embedded player.</p>
     </section>
     <section class="secret-view" id="coming-soon-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
@@ -509,11 +508,19 @@ body.phone-mode .network-indicators{gap:7px}
     </section>
     <section class="secret-view" id="browser-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
-      <h3>OXIDE Web Viewer</h3>
-      <p style="color:var(--muted)">OXIDE Browser opens pages in a normal browser tab using your browser's existing sign-in sessions. A website cannot contain a full independent browser engine, and this does not bypass network restrictions.</p>
-      <div class="msg-inline"><input id="browser-url" type="url" placeholder="https://example.com"><button class="primary" id="browser-load" type="button">Open in browser</button></div>
-      <div class="game-lobby"><strong>Quick links</strong><div class="game-actions"><button class="secondary" type="button" data-browser-url="https://www.google.com">Google</button><button class="secondary" type="button" data-browser-url="https://www.youtube.com">YouTube</button></div></div>
-      <p id="browser-note" style="color:var(--muted);font-size:12px">Pages open using the same browser profile as OXIDE. Sign in on the official site if needed.</p>
+      <h3>OXIDE Browser</h3>
+      <p style="color:var(--muted)">Browse supported websites inside OXIDE. Sites that block in-app viewing can be opened in a regular browser tab. OXIDE uses your existing browser profile; it is not a separate browser engine.</p>
+      <div class="msg-inline" style="flex-wrap:wrap">
+        <button class="secondary" id="browser-back" type="button" title="Back">←</button>
+        <button class="secondary" id="browser-forward" type="button" title="Forward">→</button>
+        <button class="secondary" id="browser-reload" type="button" title="Reload">Reload</button>
+        <input id="browser-url" type="text" placeholder="Enter a website or search URL" autocomplete="url" style="flex:1;min-width:150px">
+        <button class="primary" id="browser-load" type="button">Go</button>
+        <button class="secondary" id="browser-new-tab" type="button">Open tab</button>
+      </div>
+      <div class="game-lobby"><strong>Quick links</strong><div class="game-actions"><button class="secondary" type="button" data-browser-url="https://www.google.com">Google</button><button class="secondary" type="button" data-browser-url="https://www.wikipedia.org">Wikipedia</button><button class="secondary" type="button" data-browser-url="https://www.youtube.com">YouTube</button></div></div>
+      <iframe id="browser-frame" title="OXIDE Browser page" referrerpolicy="no-referrer" allow="camera; microphone; fullscreen; autoplay; encrypted-media; picture-in-picture" style="display:block;width:100%;height:min(62dvh,720px);min-height:320px;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>
+      <p id="browser-note" role="status" style="color:var(--muted);font-size:12px">Enter a web address above. Some sites block in-app viewing and must be opened in a new tab.</p>
     </section>
   </section>
 </div>
@@ -849,7 +856,17 @@ function openSecretPanel(){
   $("secret-home").style.display="grid";
   $("secret-backdrop").classList.add("open");
 }
-function closeSecretPanel(){$("secret-backdrop").classList.remove("open");}
+function pauseNonMp3Media(){
+  document.querySelectorAll("audio,video").forEach(media=>{
+    if(media.id==="mp3-audio")return;
+    try{media.pause();}catch{}
+  });
+  document.querySelectorAll("iframe").forEach(frame=>{
+    try{frame.contentDocument?.querySelectorAll("audio,video").forEach(media=>{try{media.pause();}catch{}});}catch{}
+  });
+  if(typeof snakeTimer!=="undefined"&&snakeTimer){clearInterval(snakeTimer);snakeTimer=null;}
+}
+function closeSecretPanel(){pauseNonMp3Media();$("secret-backdrop").classList.remove("open");}
 const SECRET_UNLOCK_KEY="oxide_secret_unlocked_v2";
 function secretRequiresCodeEveryTime(){
   return String(oxideAccount?.username||"").toLowerCase()==="alanthetree";
@@ -876,10 +893,12 @@ $("secret-code").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock-sec
 $("close-secret").addEventListener("click",closeSecretPanel);
 $("secret-backdrop").addEventListener("click",e=>{if(e.target===$("secret-backdrop"))closeSecretPanel();});
 function showSecretHome(){
+  pauseNonMp3Media();
   document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
   $("secret-home").style.display="grid";
 }
 function showSecretPage(id){
+  pauseNonMp3Media();
   $("secret-home").style.display="none";
   document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
   $(id).classList.add("active");
@@ -890,27 +909,26 @@ function safeHttpsUrl(value){
   try{const url=new URL(value);return url.protocol==="https:"?url:null;}catch{return null;}
 }
 let savedYoutubeLinks=[];
-function youtubeEmbed(value){
+function youtubeLinkInfo(value){
   const url=safeHttpsUrl(value);
-  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname))return null;
+  if(!url||!["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname))return null;
   const list=url.searchParams.get("list");
   let id="";
   if(url.hostname==="youtu.be")id=url.pathname.slice(1).split("/")[0];
   else if(url.pathname==="/watch")id=url.searchParams.get("v")||"";
   else if(url.pathname.startsWith("/shorts/")||url.pathname.startsWith("/embed/"))id=url.pathname.split("/")[2]||"";
-  if(list&&/^[A-Za-z0-9_-]+$/.test(list)){
-    const base=id&&/^[A-Za-z0-9_-]{11}$/.test(id)?"https://www.youtube.com/embed/"+id:"https://www.youtube.com/embed/videoseries";
-    return {url:base+"?list="+encodeURIComponent(list),kind:"playlist"};
-  }
-  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return null;
-  return {url:"https://www.youtube.com/embed/"+id,kind:"video"};
+  if(list&&!/^[A-Za-z0-9_-]+$/.test(list))return null;
+  if(id&&!/^[A-Za-z0-9_-]{11}$/.test(id))return null;
+  if(!id&&!list)return null;
+  return {url:url.href,kind:list?"playlist":"video"};
 }
 function playYoutubeLink(value){
-  const parsed=youtubeEmbed(value);
+  const parsed=youtubeLinkInfo(value);
   if(!parsed){$("youtube-note").textContent="Enter a valid YouTube video, Shorts, or playlist URL.";return false;}
   $("youtube-url").value=value;
-  $("youtube-frame").src=parsed.url;
-  $("youtube-note").textContent=(parsed.kind==="playlist"?"Playlist":"Video")+" loaded. YouTube controls let you browse and play it.";
+  showSecretPage("browser-view");
+  openBrowserAddress(parsed.url);
+  $("youtube-note").textContent="Sent to OXIDE Browser. YouTube opens on its official site in a separate tab; no player is embedded.";
   return true;
 }
 function renderYoutubeSaved(){
@@ -925,7 +943,7 @@ function renderYoutubeSaved(){
 }
 $("youtube-load").addEventListener("click",()=>playYoutubeLink($("youtube-url").value.trim()));
 $("youtube-save").addEventListener("click",()=>{
-  const value=$("youtube-url").value.trim(),parsed=youtubeEmbed(value);
+  const value=$("youtube-url").value.trim(),parsed=youtubeLinkInfo(value);
   if(!parsed){$("youtube-note").textContent="Load a valid YouTube video or playlist link before saving.";return;}
   if(!savedYoutubeLinks.some(item=>item.url===value))savedYoutubeLinks.unshift({url:value,kind:parsed.kind,savedAt:new Date().toISOString()});
   savedYoutubeLinks=savedYoutubeLinks.slice(0,100);
@@ -998,17 +1016,57 @@ $("mp3-prev").addEventListener("click",()=>advanceMp3(-1));
 $("mp3-next").addEventListener("click",()=>advanceMp3(1));
 $("mp3-audio").addEventListener("ended",()=>{if(mp3Index+1<cloudAudioTracks.length)playCloudTrack(mp3Index+1);else if($("mp3-repeat").checked&&cloudAudioTracks.length)playCloudTrack(0);});
 // Cloud MP3 playback and playlist controls are handled by the cloud-library code above.
-function openBrowserAddress(value){
+let oxideBrowserHistory=[],oxideBrowserIndex=-1,oxideBrowserCurrent="";
+function isYoutubeUrl(url){return ["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtube-nocookie.com"].includes(url.hostname);}
+function updateBrowserHistoryControls(){
+  $("browser-back").disabled=oxideBrowserIndex<=0;
+  $("browser-forward").disabled=oxideBrowserIndex<0||oxideBrowserIndex>=oxideBrowserHistory.length-1;
+}
+function openBrowserAddress(value,options={}){
   let candidate=String(value||"").trim();
   if(candidate&&!/^https?:\/\//i.test(candidate))candidate="https://"+candidate;
-  const url=safeHttpsUrl(candidate);
-  if(!url){$("browser-note").textContent="Enter a valid HTTPS web address.";return;}
+  let url;
+  try{url=new URL(candidate);}catch{$("browser-note").textContent="Enter a valid website address.";return false;}
+  if(!["https:","http:"].includes(url.protocol)){$("browser-note").textContent="Only HTTP and HTTPS websites can be opened.";return false;}
   $("browser-url").value=url.href;
-  window.open(url.href,"_blank","noopener,noreferrer");
-  $("browser-note").textContent="Opened "+url.hostname+" in a new browser tab. Your normal browser sign-in may be available there.";
+  if(options.push!==false){
+    oxideBrowserHistory=oxideBrowserHistory.slice(0,oxideBrowserIndex+1);
+    oxideBrowserHistory.push(url.href);oxideBrowserIndex=oxideBrowserHistory.length-1;
+  }
+  oxideBrowserCurrent=url.href;updateBrowserHistoryControls();
+  if(isYoutubeUrl(url)){
+    $("browser-frame").src="about:blank";
+    window.open(url.href,"_blank","noopener,noreferrer");
+    $("browser-note").textContent="YouTube does not allow its full website to run inside an OXIDE frame. OXIDE routed this link to the official YouTube site in a new tab; no YouTube embed is used.";
+    return true;
+  }
+  $("browser-frame").src=url.href;
+  $("browser-note").textContent="Loading "+url.hostname+" inside OXIDE. If the site blocks in-app viewing, use Open tab.";
+  return true;
 }
+window.OXIDE_OPEN_BROWSER=value=>{
+  showSecretPage("browser-view");
+  return openBrowserAddress(value);
+};
 $("browser-load").addEventListener("click",()=>openBrowserAddress($("browser-url").value));
 $("browser-url").addEventListener("keydown",event=>{if(event.key==="Enter")openBrowserAddress($("browser-url").value);});
+$("browser-new-tab").addEventListener("click",()=>{
+  const url=safeHttpsUrl($("browser-url").value);
+  if(!url){$("browser-note").textContent="Enter a valid HTTPS address first.";return;}
+  window.open(url.href,"_blank","noopener,noreferrer");
+});
+$("browser-back").addEventListener("click",()=>{
+  if(oxideBrowserIndex<=0)return;
+  oxideBrowserIndex--;openBrowserAddress(oxideBrowserHistory[oxideBrowserIndex],{push:false});
+});
+$("browser-forward").addEventListener("click",()=>{
+  if(oxideBrowserIndex>=oxideBrowserHistory.length-1)return;
+  oxideBrowserIndex++;openBrowserAddress(oxideBrowserHistory[oxideBrowserIndex],{push:false});
+});
+$("browser-reload").addEventListener("click",()=>{
+  if(!oxideBrowserCurrent)return;
+  openBrowserAddress(oxideBrowserCurrent,{push:false});
+});
 document.querySelectorAll("[data-browser-url]").forEach(button=>button.addEventListener("click",()=>openBrowserAddress(button.dataset.browserUrl)));
 function openCodePreview(source,title="OXIDE · CODE LAB PREVIEW"){
   $("preview-overlay-title").textContent=title;
@@ -1144,7 +1202,7 @@ const oxideStats=["SYSTEM READY","CORE ONLINE","MODULES ACTIVE","SIGNAL STABLE",
 applyAppearance();renderAll();renderSavedGames();renderYoutubeSaved();checkStatus();updateCloudStatus();updateNetworkIndicators();setInterval(updateCloudStatus,15000);initAccount().then(loadCloudAudio);
 </script>
 <div id="oxide-version" aria-label="OXIDE version 6.6.0" style="position:fixed;right:12px;bottom:10px;z-index:20;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font:11px/1.2 monospace;opacity:.8;pointer-events:none">OXIDE v6.6.0</div>
-<script src="/messaging.js?v=6.7.1" defer></script>
+<script src="/messaging.js?v=6.7.2" defer></script>
 <script src="/multiplayer.js?v=6.6.0" defer></script>
 
 <div id="msg-call-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="OXIDE call">
