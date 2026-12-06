@@ -118,15 +118,24 @@
         const date = new Date(message.created_at);
         meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : ["gayroman","beam"].includes(message.username) ? " · ADMIN" : "") + " · " + date.toLocaleString();
         const content = document.createElement("div");
-        content.textContent = message.body;
+        content.textContent = message.body || "";
         bubble.append(meta, content);
+        if(message.image_type){
+          const image=document.createElement("img");
+          image.src="/api/messaging/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(message.id)+"/image";
+          image.alt=message.image_name||"Shared image";image.loading="lazy";
+          image.style.cssText="display:block;max-width:min(100%,420px);max-height:360px;object-fit:contain;border-radius:9px;margin-top:7px;cursor:pointer";
+          image.addEventListener("click",()=>window.open(image.src,"_blank","noopener"));
+          bubble.append(image);
+        }
         if(message.username===currentUser.username||currentUser.role==="owner"||currentUser.role==="admin"){
           const remove=document.createElement("button");
           remove.type="button";remove.className="secondary msg-delete-message";remove.textContent="Delete";
           remove.addEventListener("click",async()=>{
-            if(!confirm("Delete this message?"))return;
+            if(!confirm("Delete this message for everyone in this chat?"))return;
+            remove.disabled=true;remove.textContent="Deleting…";
             try{await api("/api/messaging/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(message.id),{method:"DELETE"});await loadMessages(id,true);await refreshChats();say("Message deleted.");}
-            catch(error){say(error.message);}
+            catch(error){remove.disabled=false;remove.textContent="Delete";say("Could not delete message: "+error.message);}
           });
           bubble.append(remove);
         }
@@ -229,18 +238,55 @@
   $("msg-send-form").addEventListener("submit", async event => {
     event.preventDefault();
     const text = $("msg-body").value.trim();
-    if (!text || !activeChatId) return;
+    const file=$("msg-image-file").files[0];
+    if ((!text&&!file) || !activeChatId) return;
     $("msg-send").disabled = true;
     try {
+      let imageData="";
+      if(file){
+        if(!/^image\\/(png|jpeg|webp|gif)$/i.test(file.type))throw new Error("Choose a PNG, JPG, WEBP, or GIF image.");
+        if(file.size>5*1024*1024)throw new Error("Images must be 5 MB or smaller.");
+        imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Could not read that image."));reader.readAsDataURL(file);});
+      }
       await api("/api/messaging/conversations/" + encodeURIComponent(activeChatId) + "/messages", {
-        method: "POST", body: body({ body: text })
+        method: "POST", body: body({ body: text, imageData, imageName:file?.name||"" })
       });
-      $("msg-body").value = "";
+      $("msg-body").value = "";$("msg-image-file").value="";$("msg-image-name").textContent="";
       await loadMessages(activeChatId);
       await refreshChats();
     } catch (error) { say(error.message); }
     finally { $("msg-send").disabled = false; }
   });
+
+  async function shareInChat(text){
+    if(!currentUser)return say("Sign in to Messages first.");
+    const data=await api("/api/messaging/conversations");
+    if(!data.conversations.length)return say("Start a chat before sharing.");
+    const choices=data.conversations.map((chat,index)=>{const other=(chat.members||[]).filter(name=>name!==currentUser.username);return (index+1)+". "+(chat.kind==="group"?"Group: "+chat.title:"@"+(other[0]||"DM"));});
+    const choice=prompt("Choose a chat by number:\n"+choices.join("\n"));
+    if(choice===null)return;
+    const chat=data.conversations[Number(choice)-1];if(!chat)return say("That chat number is invalid.");
+    await api("/api/messaging/conversations/"+encodeURIComponent(chat.id)+"/messages",{method:"POST",body:body({body:text})});
+    say("Shared in "+(chat.title||"your chat")+".");
+    await refreshChats();if(String(activeChatId)===String(chat.id))await loadMessages(chat.id,true);
+  }
+  window.OXIDE_SHARE_GAME = async game => {
+    try{const url=location.origin+"/?communityGame="+encodeURIComponent(game.id);await shareInChat("🎮 I shared a game with you: "+game.title+"\nOpen OXIDE → Multiplayer Arcade → Community Game Engine.\n"+url);}
+    catch(error){say(error.message);}
+  };
+  window.OXIDE_START_CALL = async mode => {
+    if(!activeChatId||!currentUser)return say("Open a chat before starting a call.");
+    try{
+      const room="oxide-"+activeChatId+"-"+Math.random().toString(36).slice(2,10)+"-"+Date.now().toString(36);
+      const url="https://meet.jit.si/"+room+(mode==="voice"?"#config.startWithVideoMuted=true":"");
+      await api("/api/messaging/conversations/"+encodeURIComponent(activeChatId)+"/messages",{method:"POST",body:body({body:(mode==="voice"?"🎙️ Voice call invitation: ":"📹 Video call invitation: ")+url})});
+      await loadMessages(activeChatId,true);await refreshChats();window.open(url,"_blank","noopener,noreferrer");
+      say("Call link sent. Your chat members can open it to join.");
+    }catch(error){say(error.message);}
+  };
+  $("msg-image-file").addEventListener("change",()=>{$("msg-image-name").textContent=$("msg-image-file").files[0]?.name||"";});
+  $("msg-call-voice").addEventListener("click",()=>window.OXIDE_START_CALL("voice"));
+  $("msg-call-video").addEventListener("click",()=>window.OXIDE_START_CALL("video"));
   async function init() {
     try {
       const status = await api("/api/messaging/status");
