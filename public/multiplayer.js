@@ -326,57 +326,105 @@
     } catch(error) { say(error.message); }
   }
 
-  async function publishGame() {
-    try {
-      const title = $("community-title").value.trim();
-      const html = $("code-input")?.value || "";
-      const data = await api("/api/community/games", {
-        method: "POST",
-        body: json({ title, description: "Community game made in OXIDE Code Lab", html })
-      });
-      $("community-title").value = "";
-      say("Published " + data.game.title + " to the community library.");
-      await refreshCommunity();
-    } catch (error) {
-      say(error.message);
-    }
-  }
+  let communityEditingId = null;
 
   async function refreshCommunity() {
+    const list = $("community-game-list");
+    if (!list) return;
+    list.replaceChildren();
+    const loading = document.createElement("small");
+    loading.textContent = "Loading community games…";
+    list.append(loading);
     try {
       const data = await api("/api/community/games");
-      const list = $("community-game-list");
       list.replaceChildren();
-      if (!data.games.length) {
-        const empty = document.createElement("p");
+      if (!Array.isArray(data.games) || !data.games.length) {
+        const empty = document.createElement("small");
         empty.textContent = "No community games published yet.";
         list.append(empty);
+        return;
       }
       data.games.forEach(game => {
         const row = document.createElement("div");
         row.className = "game-room-card";
+        const info = document.createElement("div");
+        info.style.flex = "1";
         const title = document.createElement("strong");
         title.textContent = game.title;
         const author = document.createElement("small");
-        author.textContent = "by @" + game.author + " · " + game.description;
+        author.textContent = " by @" + game.creator + (game.mine ? " · Your game" : "");
+        info.append(title, author);
+        const actions = document.createElement("div");
+        actions.className = "game-actions";
         const play = document.createElement("button");
         play.type = "button";
-        play.className = "secondary";
+        play.className = "primary";
         play.textContent = "Play";
-        play.addEventListener("click", async () => {
-          try {
-            const full = await api("/api/community/games/" + encodeURIComponent(game.id));
-            openCodePreview(full.game.html, "OXIDE · COMMUNITY GAME · " + full.game.title + " · by @" + full.game.author);
-          } catch (error) {
-            say(error.message);
-          }
-        });
-        row.append(title, author, play);
+        play.addEventListener("click", () => openCodePreview(game.html, "OXIDE · COMMUNITY GAME · " + game.title + " · by @" + game.creator));
+        actions.append(play);
+        if (game.mine) {
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "secondary";
+          edit.textContent = "Edit";
+          edit.addEventListener("click", () => {
+            communityEditingId = String(game.id);
+            $("community-title").value = game.title;
+            $("code-input").value = game.html;
+            $("community-publish").textContent = "Save changes";
+            say("Editing " + game.title + ". Make changes in Code Lab, then save.");
+            $("community-title").focus();
+          });
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "secondary";
+          remove.textContent = "Delete";
+          remove.addEventListener("click", async () => {
+            if (!confirm('Delete "' + game.title + '"? This cannot be undone.')) return;
+            try {
+              await api("/api/community/games/" + encodeURIComponent(game.id), { method: "DELETE" });
+              if (communityEditingId === String(game.id)) resetCommunityEditor();
+              say("Deleted " + game.title + ".");
+              await refreshCommunity();
+            } catch (error) { say(error.message); }
+          });
+          actions.append(edit, remove);
+        }
+        row.append(info, actions);
         list.append(row);
       });
     } catch (error) {
-      say(error.message);
+      list.replaceChildren();
+      const message = document.createElement("small");
+      message.textContent = error.message;
+      list.append(message);
     }
+  }
+
+  function resetCommunityEditor() {
+    communityEditingId = null;
+    $("community-publish").textContent = "Publish current Code Lab game";
+  }
+
+  async function publishGame() {
+    const title = $("community-title").value.trim();
+    const html = $("code-input")?.value || "";
+    if (!title) return say("Enter a title for your game.");
+    if (!html.trim()) return say("Add your game in Code Lab before publishing.");
+    const editing = communityEditingId !== null;
+    const button = $("community-publish");
+    button.disabled = true;
+    say(editing ? "Saving your changes…" : "Publishing your game…");
+    try {
+      await api(editing ? "/api/community/games/" + encodeURIComponent(communityEditingId) : "/api/community/games", {
+        method: editing ? "PUT" : "POST",
+        body: json({ title, html })
+      });
+      resetCommunityEditor();
+      say(editing ? "Your game was updated." : "Your game was published.");
+      await refreshCommunity();
+    } catch (error) { say(error.message); }
+    finally { button.disabled = false; }
   }
 
   $("game-create-blackjack").addEventListener("click", () => createRoom("blackjack"));
