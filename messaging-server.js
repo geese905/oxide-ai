@@ -358,7 +358,7 @@ export function attachMessaging(app) {
   // Private cloud audio library. Files are scoped to the signed-in account.
   app.get("/api/account/audio", ...auth, async(req,res,next)=>{
     try{
-      const found=await pool.query("SELECT id,filename,mime_type,file_size,created_at FROM oxide_audio_tracks WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.oxideUser.id]);
+      const found=await pool.query("SELECT id,filename,mime_type,file_size,created_at FROM oxide_audio_tracks WHERE user_id=$1 ORDER BY created_at DESC",[req.oxideUser.id]);
       res.json({tracks:found.rows});
     }catch(error){next(error);}
   });
@@ -374,8 +374,6 @@ export function attachMessaging(app) {
       const mimeAllowed=/^audio\/[a-z0-9.+-]+$/i.test(requestedMime);
       if(!mimeAllowed&&!allowedExtensions.has(extension))return res.status(415).json({error:"Only supported audio files are allowed."});
       const mime=mimeAllowed?requestedMime:({mp3:"audio/mpeg",m4a:"audio/mp4",wav:"audio/wav",ogg:"audio/ogg",aac:"audio/aac",flac:"audio/flac",opus:"audio/opus",webm:"audio/webm"}[extension]||"audio/mpeg");
-      const usage=await pool.query("SELECT COALESCE(SUM(file_size),0)::bigint AS bytes FROM oxide_audio_tracks WHERE user_id=$1",[req.oxideUser.id]);
-      if(Number(usage.rows[0].bytes)+req.body.length>500*1024*1024)return res.status(413).json({error:"Your cloud music storage limit is 500 MB per account."});
       const made=await pool.query("INSERT INTO oxide_audio_tracks(user_id,filename,mime_type,file_data,file_size) VALUES($1,$2,$3,$4,$5) RETURNING id,filename,mime_type,file_size,created_at",[req.oxideUser.id,filename,mime,req.body,req.body.length]);
       res.status(201).json({track:made.rows[0]});
     }catch(error){next(error);}
@@ -393,7 +391,7 @@ export function attachMessaging(app) {
       const ids=Array.isArray(req.body?.track_ids)?req.body.track_ids.map(Number).filter(Number.isSafeInteger):[];
       const cover=typeof req.body?.cover_data==="string"?req.body.cover_data:"";
       if(!name)return res.status(400).json({error:"Give your album a name."});
-      if(ids.length>100||cover.length>700000)return res.status(413).json({error:"Album artwork or song list is too large."});
+      if(cover.length>700000)return res.status(413).json({error:"Album artwork is too large."});
       const made=await pool.query("INSERT INTO oxide_music_albums(user_id,name,track_ids,cover_data) VALUES($1,$2,$3,$4) RETURNING id,name,track_ids,cover_data,created_at,updated_at",[req.oxideUser.id,name,ids,cover]);
       res.status(201).json({album:made.rows[0]});
     }catch(error){next(error);}
@@ -404,7 +402,7 @@ export function attachMessaging(app) {
       const ids=Array.isArray(req.body?.track_ids)?req.body.track_ids.map(Number).filter(Number.isSafeInteger):[];
       const cover=typeof req.body?.cover_data==="string"?req.body.cover_data:"";
       if(!name)return res.status(400).json({error:"Give your album a name."});
-      if(ids.length>100||cover.length>700000)return res.status(413).json({error:"Album artwork or song list is too large."});
+      if(cover.length>700000)return res.status(413).json({error:"Album artwork is too large."});
       const saved=await pool.query("UPDATE oxide_music_albums SET name=$1,track_ids=$2,cover_data=$3,updated_at=NOW() WHERE id=$4 AND user_id=$5 RETURNING id,name,track_ids,cover_data,created_at,updated_at",[name,ids,cover,req.params.id,req.oxideUser.id]);
       if(!saved.rowCount)return res.status(404).json({error:"Album not found."});
       res.json({album:saved.rows[0]});
