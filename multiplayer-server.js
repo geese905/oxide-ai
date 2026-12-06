@@ -60,6 +60,28 @@ function pokerRank(hand) {
   return [0,...vals];
 }
 function compareRank(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)?1:-1;}return 0;}
+function dealRoom(room,state){
+  const ante=10;
+  if(state.players.length<2)throw new Error("At least two players must be seated before dealing.");
+  if(state.players.some(p=>(Number(p.chips)||0)<ante))throw new Error("Every player needs at least 10 chips to start.");
+  state.deck=deck();
+  state.winner=null;
+  state.ante=ante;
+  state.players.forEach(p=>{p.chips-=ante;});
+  if(room.game_type==="blackjack"){
+    state.pot=0;
+    state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status="playing";});
+    state.dealer=[state.deck.pop(),state.deck.pop()];
+    state.phase="playing";
+    state.turn=state.players[0].username;
+  }else{
+    state.pot=state.players.length*ante;
+    state.players.forEach(p=>{p.hand=Array.from({length:5},()=>state.deck.pop());p.status="draw";});
+    state.dealer=[];
+    state.phase="draw";
+    state.turn=state.players[0].username;
+  }
+}
 function safeRoom(room, username) {
   const state=room.state||{};
   const players=(state.players||[]).map(p=>({
@@ -67,7 +89,7 @@ function safeRoom(room, username) {
     hand:room.game_type==="blackjack" && state.phase==="playing" && p.username!==username ? [] : (room.game_type==="poker" && state.phase!=="showdown" && p.username!==username ? [] : p.hand||[]),
     score:room.game_type==="blackjack" && p.hand?.length ? bjValue(p.hand) : null
   }));
-  return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
+  return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,readyCount:(state.players||[]).filter(p=>p.status==="ready").length,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
 async function loadRoom(code) {
   const r=await pool.query("SELECT * FROM oxide_game_rooms WHERE code=$1",[code.toUpperCase()]);
@@ -123,7 +145,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
       if(roomPassword.length>100)return res.status(400).json({error:"Table password must be 100 characters or fewer."});
       const passwordSalt=roomPassword?crypto.randomBytes(16).toString("hex"):null;
       const passwordHash=roomPassword?crypto.scryptSync(roomPassword,passwordSalt,64).toString("hex"):null;
-      const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"ready"}],dealer:[],deck:[],pot:0,ante:10,turn:null,winner:null};
+      const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"not_ready"}],dealer:[],deck:[],pot:0,ante:10,turn:null,winner:null};
       const client=await pool.connect();
       try{
         await client.query("BEGIN");
@@ -160,7 +182,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
           state.players=Array.isArray(state.players)?state.players:[];
           if(state.phase!=="waiting"){await client.query("ROLLBACK");return res.status(409).json({error:"This game has already started."});}
           if(state.players.length>=6){await client.query("ROLLBACK");return res.status(409).json({error:"This room is full (6 players max)."});}
-          state.players.push({username:req.gameUser.username,hand:[],chips:1000,status:"ready"});
+          state.players.push({username:req.gameUser.username,hand:[],chips:1000,status:"not_ready"});
           await client.query("INSERT INTO oxide_game_players(room_id,user_id) VALUES($1,$2)",[room.id,req.gameUser.id]);
           await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
         }
@@ -173,6 +195,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
   });
   app.get("/api/games/rooms/:code", ...auth, async(req,res,next)=>{
     try{
+      await ready;
       const room=await loadRoom(req.params.code);
       if(!room||!await member(room,req.gameUser.id))return res.status(404).json({error:"Room not found."});
       res.json({room:safeRoom(room,req.gameUser.username)});
@@ -181,6 +204,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
   app.post("/api/games/rooms/:code/action", ...auth, async(req,res,next)=>{
     let client,transaction=false;
     try{
+      await ready;
       client=await pool.connect();
       await client.query("BEGIN");transaction=true;
       const found=await client.query("SELECT * FROM oxide_game_rooms WHERE code=$1 FOR UPDATE",[req.params.code.toUpperCase()]);
@@ -194,22 +218,17 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
         if(String(room.owner_id)!==String(req.gameUser.id))return res.status(403).json({error:"Only the host can start a rematch."});
         if(!["finished","showdown"].includes(state.phase))return res.status(409).json({error:"Finish the current hand before starting a rematch."});
         if(state.players.length<2)return res.status(409).json({error:"At least two players must remain for another hand."});
-        state.players.forEach(p=>{p.hand=[];p.status="ready";});
+        state.players.forEach(p=>{p.hand=[];p.status="not_ready";});
         state.dealer=[];state.deck=[];state.pot=0;state.turn=null;state.winner=null;state.phase="waiting";
-      }else if(action==="start"){
-        if(String(room.owner_id)!==String(req.gameUser.id))return res.status(403).json({error:"Only the room host can start the game."});
-        if(state.phase!=="waiting"||state.players.length<2)return res.status(409).json({error:"At least two players are needed to start."});
-        const ante=10;
-        if(state.players.some(p=>(Number(p.chips)||0)<ante))return res.status(409).json({error:"Every player needs at least 10 chips to start."});
-        state.deck=deck();state.winner=null;state.pot=room.game_type==="poker"?state.players.length*ante:0;state.ante=ante;
-        state.players.forEach(p=>{p.chips-=ante;});
-        if(room.game_type==="blackjack"){
-          state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status="playing";});
-          state.dealer=[state.deck.pop(),state.deck.pop()];state.phase="playing";state.turn=state.players[0].username;
-        }else{
-          state.players.forEach(p=>{p.hand=Array.from({length:5},()=>state.deck.pop());p.status="draw";});
-          state.phase="draw";state.turn=state.players[0].username;
+      }else if(action==="ready"){
+        if(state.phase!=="waiting")return res.status(409).json({error:"This hand has already started."});
+        player.status=player.status==="ready"?"not_ready":"ready";
+        if(state.players.length>=2&&state.players.every(p=>p.status==="ready")){
+          try{dealRoom(room,state);}
+          catch(error){return res.status(409).json({error:error.message});}
         }
+      }else if(action==="start"){
+        return res.status(409).json({error:"Everyone must press Ready before OXIDE deals the cards."});
       }else if(room.game_type==="blackjack"){
         if(state.phase!=="playing"||state.turn!==player.username)return res.status(409).json({error:"Wait for your turn."});
         if(action==="hit"){player.hand.push(state.deck.pop());if(bjValue(player.hand)>=21){player.status="stood";}}
@@ -245,9 +264,10 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
           state.phase="showdown";state.turn=null;
         }
       }
-      await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='active',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
+      const roomStatus=state.phase==="waiting"?"waiting":"active";
+      await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status=$2,updated_at=NOW() WHERE id=$3",[JSON.stringify(state),roomStatus,room.id]);
       await client.query("COMMIT");transaction=false;
-      const updated={...room,state,status:"active"};
+      const updated={...room,state,status:roomStatus};
       res.json({room:safeRoom(updated,req.gameUser.username)});
     }catch(e){if(transaction)await client.query("ROLLBACK").catch(()=>{});next(e);}
     finally{if(transaction&&client)await client.query("ROLLBACK").catch(()=>{});if(client)client.release();}
