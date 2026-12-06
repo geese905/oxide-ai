@@ -99,12 +99,8 @@ export function attachMultiplayer(app) {
       );
       ALTER TABLE oxide_game_rooms ADD COLUMN IF NOT EXISTS password_salt TEXT;
       ALTER TABLE oxide_game_rooms ADD COLUMN IF NOT EXISTS password_hash TEXT;
+      ALTER TABLE oxide_game_rooms ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
       CREATE INDEX IF NOT EXISTS oxide_game_rooms_updated_idx ON oxide_game_rooms(updated_at DESC);
-      CREATE TABLE IF NOT EXISTS oxide_community_games(
-        id BIGSERIAL PRIMARY KEY, author_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
-        title VARCHAR(50) NOT NULL, description VARCHAR(180) NOT NULL DEFAULT '',
-        html TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
     `);
   })();
 
@@ -324,23 +320,6 @@ export function attachMultiplayer(app) {
       if(client)client.release();
     }
   });
-  
-  app.get("/api/community/games", ...auth, async(_req,res,next)=>{
-    try{const q=await pool.query("SELECT g.id,g.title,g.description,u.username AS author,g.created_at FROM oxide_community_games g JOIN oxide_users u ON u.id=g.author_id ORDER BY g.created_at DESC LIMIT 50");res.json({games:q.rows});}
-    catch(e){next(e);}
-  });
-  app.post("/api/community/games", ...auth, async(req,res,next)=>{
-    try{
-      const title=String(req.body?.title||"").trim().slice(0,50),description=String(req.body?.description||"").trim().slice(0,180),html=String(req.body?.html||"");
-      if(!title||!html.trim())return res.status(400).json({error:"Add a title and HTML game code."});
-      if(Buffer.byteLength(html,"utf8")>100000)return res.status(413).json({error:"Game code must be under 100 KB."});
-      const made=await pool.query("INSERT INTO oxide_community_games(author_id,title,description,html) VALUES($1,$2,$3,$4) RETURNING id,title,description,created_at",[req.gameUser.id,title,description,html]);
-      res.status(201).json({game:{...made.rows[0],author:req.gameUser.username}});
-    }catch(e){next(e);}
-  });
-  app.get("/api/community/games/:id", ...auth, async(req,res,next)=>{
-    try{const q=await pool.query("SELECT g.id,g.title,g.description,g.html,u.username AS author FROM oxide_community_games g JOIN oxide_users u ON u.id=g.author_id WHERE g.id=$1",[Number(req.params.id)]);if(!q.rowCount)return res.status(404).json({error:"Game not found."});res.json({game:q.rows[0]});}
-    catch(e){next(e);}
-  });
+
   return ready;
 }
