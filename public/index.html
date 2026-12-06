@@ -863,6 +863,7 @@ function pauseNonMp3Media(){
   });
   document.querySelectorAll("iframe").forEach(frame=>{
     try{frame.contentDocument?.querySelectorAll("audio,video").forEach(media=>{try{media.pause();}catch{}});}catch{}
+    if(frame.id==="browser-frame")frame.src="about:blank";
   });
   if(typeof snakeTimer!=="undefined"&&snakeTimer){clearInterval(snakeTimer);snakeTimer=null;}
 }
