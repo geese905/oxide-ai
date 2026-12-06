@@ -836,16 +836,25 @@ function openSecretPanel(){
 }
 function closeSecretPanel(){$("secret-backdrop").classList.remove("open");}
 const SECRET_UNLOCK_KEY="oxide_secret_unlocked_v1";
-function secretIsUnlocked(){return localStorage.getItem(SECRET_UNLOCK_KEY)==="yes";}
-$("secret-code").placeholder=secretIsUnlocked()?"Unlocked on this device — click Open":"7-digit code";
-$("unlock-secret").textContent=secretIsUnlocked()?"Open Extras":"Unlock";
+function secretRequiresCodeEveryTime(){
+  return String(oxideAccount?.username||"").toLowerCase()==="alanthetree";
+}
+function secretIsUnlocked(){
+  return !secretRequiresCodeEveryTime()&&localStorage.getItem(SECRET_UNLOCK_KEY)==="yes";
+}
+function refreshSecretUnlockControl(){
+  const unlocked=secretIsUnlocked();
+  $("secret-code").placeholder=unlocked?"Unlocked on this device — click Open":"7-digit code";
+  $("unlock-secret").textContent=unlocked?"Open Extras":"Unlock";
+}
+refreshSecretUnlockControl();
 $("unlock-secret").addEventListener("click",()=>{
   const code=$("secret-code").value.trim();
-  if(secretIsUnlocked()||code==="6769420"){
-    localStorage.setItem(SECRET_UNLOCK_KEY,"yes");
+  const mustReenter=secretRequiresCodeEveryTime();
+  if((!mustReenter&&secretIsUnlocked())||code==="6769420"){
+    if(!mustReenter)localStorage.setItem(SECRET_UNLOCK_KEY,"yes");
     openSecretPanel();$("secret-code").value="";
-    $("unlock-secret").textContent="Open Extras";
-    $("secret-code").placeholder="Unlocked on this device";
+    refreshSecretUnlockControl();
   }else{alert("That code is not correct.");$("secret-code").focus();}
 });
 $("secret-code").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock-secret").click();});
