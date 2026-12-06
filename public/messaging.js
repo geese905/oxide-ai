@@ -17,6 +17,13 @@
   };
   const say = message => { feedback.textContent = message || ""; };
   const body = value => JSON.stringify(value);
+  function renderMessageText(container,value){
+    const pieces=String(value||"").split(/(https?:\\/\\/[^\\s]+)/g);
+    for(const piece of pieces){
+      if(/^https?:\\/\\//i.test(piece)){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
+      else container.append(document.createTextNode(piece));
+    }
+  }
   function showSignedIn(user) {
     currentUser = user;
     $("msg-setup").style.display = "none";
@@ -120,7 +127,7 @@
         const date = new Date(message.created_at);
         meta.textContent = "@" + message.username + (message.username==="geekbar_99_owner" ? " · OWNER" : ["gayroman","beam"].includes(message.username) ? " · ADMIN" : "") + " · " + date.toLocaleString();
         const content = document.createElement("div");
-        content.textContent = message.body || "";
+        renderMessageText(content,message.body);
         bubble.append(meta, content);
         if(message.image_type){
           const image=document.createElement("img");
