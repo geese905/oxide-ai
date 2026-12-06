@@ -402,7 +402,8 @@ body.phone-mode .network-indicators{gap:7px}
             <div class="msg-room-heading"><div id="msg-room-title" class="msg-room-title">Choose a chat</div><button class="secondary" id="msg-rename-group" type="button" hidden>Rename group</button>
               <div id="msg-add-group-controls" class="msg-inline" style="gap:6px;margin-top:6px" hidden><input id="msg-add-group-users" placeholder="Usernames to add, comma-separated" aria-label="Usernames to add to group"><button class="secondary" id="msg-add-group-members" type="button" hidden>Add people</button></div></div>
             <div id="msg-history" class="msg-history"><span style="color:var(--muted)">Your conversations will appear here.</span></div>
-            <form id="msg-send-form" class="msg-send"><input id="msg-body" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><button class="primary" type="submit" disabled id="msg-send">Send</button></form>
+            <div class="msg-toolbar msg-inline"><button class="secondary" id="msg-call-voice" type="button">Voice call</button><button class="secondary" id="msg-call-video" type="button">Video call</button></div>
+            <form id="msg-send-form" class="msg-send"><input id="msg-body" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled><label class="secondary" for="msg-image-file" style="padding:8px;cursor:pointer">Image</label><input id="msg-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><small id="msg-image-name" style="max-width:100px;overflow:hidden;text-overflow:ellipsis"></small><button class="primary" type="submit" disabled id="msg-send">Send</button></form>
           </div>
         </div>
       </div>
@@ -1130,7 +1131,7 @@ const oxideStats=["SYSTEM READY","CORE ONLINE","MODULES ACTIVE","SIGNAL STABLE",
 applyAppearance();renderAll();renderSavedGames();renderYoutubeSaved();checkStatus();updateCloudStatus();updateNetworkIndicators();setInterval(updateCloudStatus,15000);initAccount().then(loadCloudAudio);
 </script>
 <div id="oxide-version" aria-label="OXIDE version 6.5.2" style="position:fixed;right:12px;bottom:10px;z-index:20;padding:4px 8px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--muted);font:11px/1.2 monospace;opacity:.8;pointer-events:none">OXIDE v6.5.2</div>
-<script src="/messaging.js?v=6.5.0" defer></script>
-<script src="/multiplayer.js?v=6.5.2" defer></script>
+<script src="/messaging.js?v=6.6.0" defer></script>
+<script src="/multiplayer.js?v=6.6.0" defer></script>
 </body>
 </html>
