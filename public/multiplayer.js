@@ -217,7 +217,8 @@
       name.textContent = "@" + player.username + (player.username === me ? " · YOU" : "");
       const status = document.createElement("span");
       status.className = "game-seat-meta";
-      status.textContent = player.status || "waiting";
+      const statusLabels={ready:"Ready",not_ready:"Not ready",playing:"Playing",stood:"Standing",draw:"Choosing cards",done:"Done"};
+      status.textContent = statusLabels[player.status] || player.status || "Waiting";
       const chips = document.createElement("span");
       chips.className = "game-seat-chips";
       chips.textContent = (Number(player.chips) || 0) + " chips";
@@ -255,7 +256,9 @@
     const readyCount = Number(room.readyCount ?? room.players.filter(player=>player.status==="ready").length);
     $("game-status").textContent = room.winner || (
       room.phase === "waiting"
-        ? readyCount + "/" + room.players.length + " players ready. Everyone press Ready Up and OXIDE will deal automatically."
+        ? (room.players.length<2
+          ? "Waiting for another player. Press Ready Up; OXIDE deals when everyone at the table is ready."
+          : readyCount + "/" + room.players.length + " players ready. Everyone press Ready Up and OXIDE will deal automatically.")
         : "Phase: " + room.phase + (room.turn ? " · Turn: @" + room.turn : "")
     );
 
