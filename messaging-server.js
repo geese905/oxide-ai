@@ -154,6 +154,18 @@ async function initialize() {
     );
     CREATE INDEX IF NOT EXISTS oxide_audio_tracks_user_idx ON oxide_audio_tracks(user_id,created_at DESC);
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_music_albums (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      name VARCHAR(80) NOT NULL,
+      track_ids BIGINT[] NOT NULL DEFAULT '{}',
+      cover_data TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS oxide_music_albums_user_idx ON oxide_music_albums(user_id,updated_at DESC);
+  `);
   console.log("OXIDE messaging database is ready.");
 }
 function extractId3Cover(audio){
@@ -368,6 +380,44 @@ export function attachMessaging(app) {
       res.status(201).json({track:made.rows[0]});
     }catch(error){next(error);}
   });
+  // Private user-created music albums and custom emblem artwork.
+  app.get("/api/account/music/albums", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query("SELECT id,name,track_ids,cover_data,created_at,updated_at FROM oxide_music_albums WHERE user_id=$1 ORDER BY updated_at DESC",[req.oxideUser.id]);
+      res.json({albums:found.rows});
+    }catch(error){next(error);}
+  });
+  app.post("/api/account/music/albums", ...auth, async(req,res,next)=>{
+    try{
+      const name=String(req.body?.name||"").trim().slice(0,80);
+      const ids=Array.isArray(req.body?.track_ids)?req.body.track_ids.map(Number).filter(Number.isSafeInteger):[];
+      const cover=typeof req.body?.cover_data==="string"?req.body.cover_data:"";
+      if(!name)return res.status(400).json({error:"Give your album a name."});
+      if(ids.length>100||cover.length>700000)return res.status(413).json({error:"Album artwork or song list is too large."});
+      const made=await pool.query("INSERT INTO oxide_music_albums(user_id,name,track_ids,cover_data) VALUES($1,$2,$3,$4) RETURNING id,name,track_ids,cover_data,created_at,updated_at",[req.oxideUser.id,name,ids,cover]);
+      res.status(201).json({album:made.rows[0]});
+    }catch(error){next(error);}
+  });
+  app.put("/api/account/music/albums/:id", ...auth, async(req,res,next)=>{
+    try{
+      const name=String(req.body?.name||"").trim().slice(0,80);
+      const ids=Array.isArray(req.body?.track_ids)?req.body.track_ids.map(Number).filter(Number.isSafeInteger):[];
+      const cover=typeof req.body?.cover_data==="string"?req.body.cover_data:"";
+      if(!name)return res.status(400).json({error:"Give your album a name."});
+      if(ids.length>100||cover.length>700000)return res.status(413).json({error:"Album artwork or song list is too large."});
+      const saved=await pool.query("UPDATE oxide_music_albums SET name=$1,track_ids=$2,cover_data=$3,updated_at=NOW() WHERE id=$4 AND user_id=$5 RETURNING id,name,track_ids,cover_data,created_at,updated_at",[name,ids,cover,req.params.id,req.oxideUser.id]);
+      if(!saved.rowCount)return res.status(404).json({error:"Album not found."});
+      res.json({album:saved.rows[0]});
+    }catch(error){next(error);}
+  });
+  app.delete("/api/account/music/albums/:id", ...auth, async(req,res,next)=>{
+    try{
+      const removed=await pool.query("DELETE FROM oxide_music_albums WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.oxideUser.id]);
+      if(!removed.rowCount)return res.status(404).json({error:"Album not found."});
+      res.json({ok:true});
+    }catch(error){next(error);}
+  });
+
   app.get("/api/account/audio/:id/cover", ...auth, async(req,res,next)=>{
     try{
       const found=await pool.query("SELECT file_data FROM oxide_audio_tracks WHERE id=$1 AND user_id=$2",[req.params.id,req.oxideUser.id]);
