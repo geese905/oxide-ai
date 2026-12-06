@@ -80,8 +80,9 @@ async function member(room,userId) {
   return (await pool.query("SELECT 1 FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,userId])).rowCount>0;
 }
 
-export function attachMultiplayer(app) {
+export function attachMultiplayer(app, baseReady = Promise.resolve()) {
   const ready = (async()=>{
+    await baseReady;
     if(!pool) return;
     await pool.query(`
       CREATE TABLE IF NOT EXISTS oxide_game_rooms(
