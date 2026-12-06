@@ -216,6 +216,35 @@ body.code-preview-open{overflow:hidden}
 .network-ping{min-width:48px;text-align:right}.network-ping.good{color:#22c55e}.network-ping.mid{color:#eab308}.network-ping.bad{color:#ef4444}
 @media(max-width:520px){.network-indicators{gap:7px;font-size:10px}.network-item{gap:4px}.network-label{display:none}}
 body.phone-mode .network-indicators{gap:7px}
+
+/* Full-screen multiplayer card tables */
+#game-active-room.is-fullscreen{
+  position:fixed;inset:0;z-index:10050;width:100vw;height:100dvh;max-height:100dvh;
+  margin:0;padding:clamp(10px,2vw,24px);border:0;border-radius:0;
+  display:flex;flex-direction:column;gap:10px;overflow:auto;
+  background:radial-gradient(ellipse at 50% 35%,#17212a 0%,#090c11 72%);
+}
+#game-active-room.is-fullscreen[hidden]{display:none}
+#game-active-room.is-fullscreen .game-table-toolbar{flex:0 0 auto}
+#game-active-room.is-fullscreen .game-table{flex:1 0 auto;min-height:0;height:auto;margin:0;padding:clamp(8px,1.5vw,18px);border-radius:22px;display:flex;align-items:stretch}
+#game-active-room.is-fullscreen .game-table-felt{width:100%;min-height:clamp(390px,62vh,760px);height:100%;border-radius:clamp(24px,8vw,110px);padding:clamp(14px,2.5vw,30px);display:flex;flex-direction:column;justify-content:space-between}
+#game-active-room.is-fullscreen .game-player-list.table-seats{width:min(100%,1100px);max-width:1100px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:auto auto 8px}
+#game-active-room.is-fullscreen .game-status-line{flex:0 0 auto;margin:0;min-height:1.5em}
+#game-active-room.is-fullscreen .game-table-controls{flex:0 0 auto;margin:0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#game-active-room.is-fullscreen .game-table-controls .game-actions{margin:0}
+#game-active-room.is-fullscreen .game-table-controls button{min-height:42px}
+#game-active-room.is-fullscreen .game-table-center-mark{pointer-events:none}
+@media(max-width:650px){
+  #game-active-room.is-fullscreen{padding:9px;gap:8px}
+  #game-active-room.is-fullscreen .game-table-toolbar{align-items:flex-start}
+  #game-active-room.is-fullscreen .game-table{padding:7px}
+  #game-active-room.is-fullscreen .game-table-felt{min-height:48vh;border-radius:28px;padding:12px 8px}
+  #game-active-room.is-fullscreen .game-player-list.table-seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #game-active-room.is-fullscreen .game-playing-card{width:36px;height:53px;font-size:14px}
+  #game-active-room.is-fullscreen .game-table-controls{justify-content:center}
+  #game-active-room.is-fullscreen .game-table-controls .game-actions{justify-content:center}
+}
+
 </style>
 </head>
 <body>
