@@ -506,9 +506,8 @@ body.phone-mode .network-indicators{gap:7px}
     <section class="secret-view" id="mp3-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE MP3 Player</h3>
-      <p style="color:var(--muted)">Upload your songs to your private OXIDE cloud music library. Songs are tied to your signed-in account and available when you sign in on another device. Maximum 15 MB per file and 100 MB total per account.</p>
+      <p style="color:var(--muted)">Upload your songs to your private OXIDE cloud music library. Songs and their embedded album art are saved together in your private cloud library. Maximum 15 MB per file and 100 MB total per account.</p>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
-      <div class="field"><label for="mp3-covers">Add album covers (image filenames should match song filenames)</label><input id="mp3-covers" type="file" accept="image/*" multiple></div>
       <div class="coverflow-shell">
         <div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="coverflow-position">0 / 0</span></div>
         <div id="mp3-coverflow" class="coverflow" aria-label="Album cover carousel"><div class="coverflow-empty">Your album covers will appear here.</div></div>
@@ -957,18 +956,25 @@ if(!Array.isArray(savedYoutubeLinks))savedYoutubeLinks=[];
 renderYoutubeSaved();
 
 let mp3Items=[],mp3Urls=[],mp3Index=0,cloudAudioTracks=[];
-let mp3CoverFiles=new Map(),mp3CoverUrls=[];
-function normalizedTrackName(value){return String(value||"").toLowerCase().replace(/\.[^.]+$/,"").replace(/[^a-z0-9]+/g," ").trim();}
-function coverForTrack(track){
-  const key=normalizedTrackName(track.filename||track.name);
-  for(const [name,url] of mp3CoverFiles)if(normalizedTrackName(name)===key)return url;
-  return "";
+let mp3CoverUrls=new Map(),mp3CoverLoading=new Set();
+function coverForTrack(track){return mp3CoverUrls.get(String(track.id))||"";}
+async function loadTrackCover(track,card){
+  const id=String(track.id);
+  if(mp3CoverUrls.has(id)||mp3CoverLoading.has(id))return;
+  mp3CoverLoading.add(id);
+  try{
+    const response=await fetch("/api/account/audio/"+encodeURIComponent(id)+"/cover",{credentials:"same-origin"});
+    if(!response.ok){mp3CoverUrls.set(id,null);return;}
+    const url=URL.createObjectURL(await response.blob());mp3CoverUrls.set(id,url);
+    if(card.isConnected){const img=document.createElement("img");img.src=url;img.alt=track.filename+" album cover";card.replaceChildren(img);}
+  }catch{mp3CoverUrls.set(id,null);}
+  finally{mp3CoverLoading.delete(id);}
 }
 function renderCoverflow(){
   const root=$("mp3-coverflow");if(!root)return;root.replaceChildren();
   const tracks=cloudAudioTracks||[];
   $("coverflow-position").textContent=tracks.length?(mp3Index+1)+" / "+tracks.length:"0 / 0";
-  if(!tracks.length){const empty=document.createElement("div");empty.className="coverflow-empty";empty.textContent="Upload songs and matching cover images to build your album flow.";root.append(empty);return;}
+  if(!tracks.length){const empty=document.createElement("div");empty.className="coverflow-empty";empty.textContent="Upload MP3s with embedded album art to see your covers here.";root.append(empty);return;}
   tracks.forEach((track,index)=>{
     const card=document.createElement("button");card.type="button";card.className="coverflow-card"+(index===mp3Index?" active":"");
     const offset=index-mp3Index;
@@ -979,20 +985,11 @@ function renderCoverflow(){
     const cover=coverForTrack(track);
     if(cover){const img=document.createElement("img");img.src=cover;img.alt=track.filename+" album cover";card.append(img);}
     else{const fallback=document.createElement("div");fallback.className="coverflow-fallback";fallback.textContent=(track.filename||"OXIDE ALBUM").replace(/\.[^.]+$/,"");card.append(fallback);}
+    if(Math.abs(offset)<=2)loadTrackCover(track,card);
     card.addEventListener("click",()=>playCloudTrack(index));
     root.append(card);
   });
 }
-$("mp3-covers").addEventListener("change",()=>{
-  mp3CoverUrls.forEach(url=>URL.revokeObjectURL(url));mp3CoverUrls=[];
-  mp3CoverFiles.clear();
-  for(const file of Array.from($("mp3-covers").files||[])){
-    if(!file.type.startsWith("image/"))continue;
-    const url=URL.createObjectURL(file);mp3CoverUrls.push(url);mp3CoverFiles.set(file.name,url);
-  }
-  renderCoverflow();
-  $("mp3-note").textContent="Album covers loaded. Name each image to match its song file (for example, song.mp3 → song.jpg).";
-});
 $("coverflow-prev").addEventListener("click",()=>{if(cloudAudioTracks.length)playCloudTrack((mp3Index-1+cloudAudioTracks.length)%cloudAudioTracks.length);});
 $("coverflow-next").addEventListener("click",()=>{if(cloudAudioTracks.length)playCloudTrack((mp3Index+1)%cloudAudioTracks.length);});
 
@@ -1023,6 +1020,8 @@ async function loadCloudAudio(){
     const data=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(data.error||"Could not load cloud songs.");
     cloudAudioTracks=data.tracks||[];
+    for(const url of mp3CoverUrls.values())if(url)URL.revokeObjectURL(url);
+    mp3CoverUrls.clear();mp3CoverLoading.clear();
     renderCoverflow();
     const list=$("mp3-cloud-list");list.replaceChildren();
     if(!cloudAudioTracks.length){const p=document.createElement("small");p.textContent="No songs uploaded yet.";p.style.color="var(--muted)";list.append(p);return;}
