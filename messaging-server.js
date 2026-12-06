@@ -101,14 +101,32 @@ async function initialize() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS oxide_community_games (
       id BIGSERIAL PRIMARY KEY,
-      creator_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      author_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
       title VARCHAR(50) NOT NULL,
+      description VARCHAR(180) NOT NULL DEFAULT '',
       html TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     ALTER TABLE oxide_community_games
+      ADD COLUMN IF NOT EXISTS author_id BIGINT REFERENCES oxide_users(id) ON DELETE CASCADE;
+    ALTER TABLE oxide_community_games
+      ADD COLUMN IF NOT EXISTS description VARCHAR(180) NOT NULL DEFAULT '';
+    ALTER TABLE oxide_community_games
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    DO $
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'oxide_community_games'
+          AND column_name = 'creator_id'
+      ) THEN
+        EXECUTE 'UPDATE oxide_community_games SET author_id = creator_id WHERE author_id IS NULL';
+      END IF;
+    END $;
+    UPDATE oxide_community_games SET updated_at = created_at WHERE updated_at IS NULL;
+    ALTER TABLE oxide_community_games ALTER COLUMN author_id SET NOT NULL;
     CREATE INDEX IF NOT EXISTS oxide_community_games_updated_idx ON oxide_community_games(updated_at DESC);
   `);
   await pool.query(`
@@ -171,8 +189,8 @@ export function attachMessaging(app) {
     try{
       const found=await pool.query(`
         SELECT g.id,g.title,g.html,g.created_at,g.updated_at,u.username AS creator,
-          (g.creator_id=$1) AS mine
-        FROM oxide_community_games g JOIN oxide_users u ON u.id=g.creator_id
+          (g.author_id=$1) AS mine
+        FROM oxide_community_games g JOIN oxide_users u ON u.id=g.author_id
         ORDER BY g.updated_at DESC LIMIT 100
       `,[req.oxideUser.id]);
       res.json({games:found.rows});
@@ -183,7 +201,7 @@ export function attachMessaging(app) {
       const title=String(req.body?.title||"").trim(), html=String(req.body?.html||"");
       if(!title||title.length>50)return res.status(400).json({error:"Game title must be 1–50 characters."});
       if(!html.trim()||Buffer.byteLength(html,"utf8")>500000)return res.status(400).json({error:"Add a game under 500 KB before publishing."});
-      const made=await pool.query("INSERT INTO oxide_community_games(creator_id,title,html) VALUES($1,$2,$3) RETURNING id,title,html,created_at,updated_at",[req.oxideUser.id,title,html]);
+      const made=await pool.query("INSERT INTO oxide_community_games(author_id,title,html) VALUES($1,$2,$3) RETURNING id,title,html,created_at,updated_at",[req.oxideUser.id,title,html]);
       res.status(201).json({game:{...made.rows[0],creator:req.oxideUser.username,mine:true}});
     }catch(error){next(error);}
   });
@@ -192,14 +210,14 @@ export function attachMessaging(app) {
       const title=String(req.body?.title||"").trim(), html=String(req.body?.html||"");
       if(!title||title.length>50)return res.status(400).json({error:"Game title must be 1–50 characters."});
       if(!html.trim()||Buffer.byteLength(html,"utf8")>500000)return res.status(400).json({error:"Add a game under 500 KB before saving."});
-      const changed=await pool.query("UPDATE oxide_community_games SET title=$1,html=$2,updated_at=NOW() WHERE id=$3 AND creator_id=$4 RETURNING id,title,html,created_at,updated_at",[title,html,req.params.id,req.oxideUser.id]);
+      const changed=await pool.query("UPDATE oxide_community_games SET title=$1,html=$2,updated_at=NOW() WHERE id=$3 AND author_id=$4 RETURNING id,title,html,created_at,updated_at",[title,html,req.params.id,req.oxideUser.id]);
       if(!changed.rowCount)return res.status(404).json({error:"Game not found or you are not its creator."});
       res.json({game:{...changed.rows[0],creator:req.oxideUser.username,mine:true}});
     }catch(error){next(error);}
   });
   app.delete("/api/community/games/:id", ...auth, async(req,res,next)=>{
     try{
-      const removed=await pool.query("DELETE FROM oxide_community_games WHERE id=$1 AND creator_id=$2 RETURNING id",[req.params.id,req.oxideUser.id]);
+      const removed=await pool.query("DELETE FROM oxide_community_games WHERE id=$1 AND author_id=$2 RETURNING id",[req.params.id,req.oxideUser.id]);
       if(!removed.rowCount)return res.status(404).json({error:"Game not found or you are not its creator."});
       res.json({ok:true});
     }catch(error){next(error);}
