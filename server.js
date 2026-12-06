@@ -23,7 +23,8 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 const messagingReady = attachMessaging(app);
-const multiplayerReady = attachMultiplayer(app);
+// Multiplayer tables reference oxide_users, so initialize them only after messaging creates the base tables.
+const multiplayerReady = messagingReady.then(() => attachMultiplayer(app));
 
 // Check that the key is not just present, but accepted by Groq.
 app.get("/api/status", async (_req, res) => {
