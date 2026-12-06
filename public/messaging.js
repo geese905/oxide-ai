@@ -18,11 +18,12 @@
   const say = message => { feedback.textContent = message || ""; };
   const body = value => JSON.stringify(value);
   function renderMessageText(container,value){
-    const pieces=String(value||"").split(/(https?:\\/\\/[^\\s]+)/g);
-    for(const piece of pieces){
-      if(/^https?:\\/\\//i.test(piece)){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
+    const pieces=String(value||"").split(" ");
+    pieces.forEach((piece,index)=>{
+      if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
       else container.append(document.createTextNode(piece));
-    }
+      if(index<pieces.length-1)container.append(document.createTextNode(" "));
+    });
   }
   function showSignedIn(user) {
     currentUser = user;
