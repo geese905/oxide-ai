@@ -500,11 +500,11 @@ export function attachMessaging(app) {
       if(message.length>2000||(!message&&!image))return res.status(400).json({error:"Add a message or choose an image. Text is limited to 2,000 characters."});
       let imageBuffer=null,imageType=null,imageName=null;
       if(image){
-        const match=image.match(/^data:(image\\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/i);
+        const match=image.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/i);
         if(!match)return res.status(415).json({error:"Use a PNG, JPG, WEBP, or GIF image."});
         imageBuffer=Buffer.from(match[2],"base64");imageType=match[1].toLowerCase();
         if(!imageBuffer.length||imageBuffer.length>5*1024*1024)return res.status(413).json({error:"Images must be 5 MB or smaller."});
-        imageName=String(req.body?.imageName||"image").replace(/[\\/\\r\\n\\0]/g,"_").slice(0,180);
+        imageName=String(req.body?.imageName||"image").replaceAll("/","_").replaceAll("\\","_").replaceAll("\r","_").replaceAll("\n","_").slice(0,180);
       }
       const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
       if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
