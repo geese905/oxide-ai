@@ -99,6 +99,17 @@ async function initialize() {
     )
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_community_games (
+      id BIGSERIAL PRIMARY KEY,
+      creator_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      title VARCHAR(50) NOT NULL,
+      html TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS oxide_community_games_updated_idx ON oxide_community_games(updated_at DESC);
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS oxide_audio_tracks (
       id BIGSERIAL PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
@@ -153,6 +164,44 @@ export function attachMessaging(app) {
     catch(error){next(error);}
   });
   app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:publicUser(req.oxideUser)}));
+  // Community Game Lab: every write is scoped to the signed-in creator.
+  app.get("/api/community/games", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query(`
+        SELECT g.id,g.title,g.html,g.created_at,g.updated_at,u.username AS creator,
+          (g.creator_id=$1) AS mine
+        FROM oxide_community_games g JOIN oxide_users u ON u.id=g.creator_id
+        ORDER BY g.updated_at DESC LIMIT 100
+      `,[req.oxideUser.id]);
+      res.json({games:found.rows});
+    }catch(error){next(error);}
+  });
+  app.post("/api/community/games", ...auth, async(req,res,next)=>{
+    try{
+      const title=String(req.body?.title||"").trim(), html=String(req.body?.html||"");
+      if(!title||title.length>50)return res.status(400).json({error:"Game title must be 1–50 characters."});
+      if(!html.trim()||Buffer.byteLength(html,"utf8")>500000)return res.status(400).json({error:"Add a game under 500 KB before publishing."});
+      const made=await pool.query("INSERT INTO oxide_community_games(creator_id,title,html) VALUES($1,$2,$3) RETURNING id,title,html,created_at,updated_at",[req.oxideUser.id,title,html]);
+      res.status(201).json({game:{...made.rows[0],creator:req.oxideUser.username,mine:true}});
+    }catch(error){next(error);}
+  });
+  app.put("/api/community/games/:id", ...auth, async(req,res,next)=>{
+    try{
+      const title=String(req.body?.title||"").trim(), html=String(req.body?.html||"");
+      if(!title||title.length>50)return res.status(400).json({error:"Game title must be 1–50 characters."});
+      if(!html.trim()||Buffer.byteLength(html,"utf8")>500000)return res.status(400).json({error:"Add a game under 500 KB before saving."});
+      const changed=await pool.query("UPDATE oxide_community_games SET title=$1,html=$2,updated_at=NOW() WHERE id=$3 AND creator_id=$4 RETURNING id,title,html,created_at,updated_at",[title,html,req.params.id,req.oxideUser.id]);
+      if(!changed.rowCount)return res.status(404).json({error:"Game not found or you are not its creator."});
+      res.json({game:{...changed.rows[0],creator:req.oxideUser.username,mine:true}});
+    }catch(error){next(error);}
+  });
+  app.delete("/api/community/games/:id", ...auth, async(req,res,next)=>{
+    try{
+      const removed=await pool.query("DELETE FROM oxide_community_games WHERE id=$1 AND creator_id=$2 RETURNING id",[req.params.id,req.oxideUser.id]);
+      if(!removed.rowCount)return res.status(404).json({error:"Game not found or you are not its creator."});
+      res.json({ok:true});
+    }catch(error){next(error);}
+  });
   app.get("/api/account/data", ...auth, async(req,res,next)=>{
     try{
       const found=await pool.query("SELECT data,updated_at FROM oxide_user_data WHERE user_id=$1",[req.oxideUser.id]);
