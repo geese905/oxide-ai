@@ -286,6 +286,25 @@ export function attachMultiplayer(app) {
         const next=state.players.find(p=>p.status===nextStatus);
         state.turn=next?.username||null;
       }
+      if(!state.turn && state.players.length && state.phase==="playing"){
+        while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());
+        const dealerScore=bjValue(state.dealer);
+        const outcomes=[];
+        for(const p of state.players){
+          const score=bjValue(p.hand);
+          const result=score>21?"bust":dealerScore>21||score>dealerScore?"win":score===dealerScore?"push":"lose";
+          if(result==="win")p.chips+=20;
+          if(result==="push")p.chips+=10;
+          outcomes.push(p.username+": "+result);
+        }
+        state.winner=outcomes.join(" · ");state.phase="finished";
+      }else if(!state.turn && state.players.length && state.phase==="draw"){
+        const ranked=state.players.map(p=>({p,rank:pokerRank(p.hand)})).sort((a,b)=>compareRank(b.rank,a.rank));
+        const best=ranked[0].rank,winners=ranked.filter(x=>compareRank(x.rank,best)===0);
+        const share=Math.floor((state.pot||0)/winners.length),remainder=(state.pot||0)%winners.length;
+        winners.forEach((x,i)=>x.p.chips+=share+(i<remainder?1:0));
+        state.winner="Winner: "+winners.map(x=>x.p.username).join(", ");state.phase="showdown";
+      }
       if(isHost && state.players.length){
         const nextOwner=await client.query("SELECT user_id FROM oxide_game_players WHERE room_id=$1 ORDER BY joined_at ASC LIMIT 1",[room.id]);
         if(nextOwner.rowCount){
