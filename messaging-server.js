@@ -346,7 +346,7 @@ export function attachMessaging(app) {
   // Private cloud audio library. Files are scoped to the signed-in account.
   app.get("/api/account/audio", ...auth, async(req,res,next)=>{
     try{
-      const found=await pool.query("SELECT id,filename,mime_type,file_size,created_at FROM oxide_audio_tracks WHERE user_id=$1 ORDER BY created_at DESC LIMIT 500",[req.oxideUser.id]);
+      const found=await pool.query("SELECT id,filename,mime_type,file_size,created_at FROM oxide_audio_tracks WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.oxideUser.id]);
       res.json({tracks:found.rows});
     }catch(error){next(error);}
   });
