@@ -114,17 +114,10 @@ async function initialize() {
       ADD COLUMN IF NOT EXISTS description VARCHAR(180) NOT NULL DEFAULT '';
     ALTER TABLE oxide_community_games
       ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-    DO $
-    BEGIN
-      IF EXISTS (
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema()
-          AND table_name = 'oxide_community_games'
-          AND column_name = 'creator_id'
-      ) THEN
-        EXECUTE 'UPDATE oxide_community_games SET author_id = creator_id WHERE author_id IS NULL';
-      END IF;
-    END $;
+    ALTER TABLE oxide_community_games
+      ADD COLUMN IF NOT EXISTS creator_id BIGINT REFERENCES oxide_users(id) ON DELETE CASCADE;
+    UPDATE oxide_community_games SET author_id = creator_id WHERE author_id IS NULL;
+    ALTER TABLE oxide_community_games ALTER COLUMN creator_id DROP NOT NULL;
     UPDATE oxide_community_games SET updated_at = created_at WHERE updated_at IS NULL;
     ALTER TABLE oxide_community_games ALTER COLUMN author_id SET NOT NULL;
     CREATE INDEX IF NOT EXISTS oxide_community_games_updated_idx ON oxide_community_games(updated_at DESC);
