@@ -20,7 +20,9 @@
   function renderMessageText(container,value){
     const pieces=String(value||"").split(" ");
     pieces.forEach((piece,index)=>{
-      if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
+      if(/^https:\/\/meet\.jit\.si\/[A-Za-z0-9_-]+/.test(piece)){
+        const join=document.createElement("button");join.type="button";join.className="secondary msg-call-join";join.textContent="Join OXIDE call";join.addEventListener("click",()=>window.OXIDE_OPEN_CALL(piece,/startWithVideoMuted=true/.test(piece)?"voice":"video"));container.append(join);
+      }else if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
       else container.append(document.createTextNode(piece));
       if(index<pieces.length-1)container.append(document.createTextNode(" "));
     });
@@ -284,17 +286,33 @@
     try{const url=location.origin+"/?communityGame="+encodeURIComponent(game.id);await shareInChat("🎮 I shared a game with you: "+game.title+" | Open OXIDE → Multiplayer Arcade → Community Game Engine. Game #"+game.id+" | "+url);}
     catch(error){say(error.message);}
   };
+  window.OXIDE_OPEN_CALL = (url,mode="video") => {
+    const frame=$("msg-call-frame"),panel=$("msg-call-overlay");
+    if(!frame||!panel)return say("Call window is unavailable. Refresh OXIDE and try again.");
+    const safe=String(url||"");
+    if(!/^https:\/\/meet\.jit\.si\/[A-Za-z0-9_-]+/.test(safe))return say("This call link is not valid.");
+    frame.src=safe;
+    panel.classList.add("open");panel.setAttribute("aria-hidden","false");
+    $("msg-call-title").textContent=mode==="voice"?"Voice call":"Video call";
+  };
+  function closeEmbeddedCall(){
+    const panel=$("msg-call-overlay"),frame=$("msg-call-frame");
+    if(frame)frame.src="about:blank";
+    if(panel){panel.classList.remove("open");panel.setAttribute("aria-hidden","true");}
+  }
+  $("msg-call-close").addEventListener("click",closeEmbeddedCall);
+  $("msg-call-overlay").addEventListener("click",event=>{if(event.target===$("msg-call-overlay"))closeEmbeddedCall();});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")closeEmbeddedCall();});
   window.OXIDE_START_CALL = async mode => {
     if(!activeChatId||!currentUser)return say("Open a chat before starting a call.");
     const room="oxide-"+activeChatId+"-"+Math.random().toString(36).slice(2,10)+"-"+Date.now().toString(36);
     const url="https://meet.jit.si/"+room+(mode==="voice"?"#config.startWithVideoMuted=true":"");
-    const callWindow=window.open("about:blank","_blank");
-    if(!callWindow)return say("Allow pop-ups for OXIDE to open the call.");
     try{
       await api("/api/messaging/conversations/"+encodeURIComponent(activeChatId)+"/messages",{method:"POST",body:body({body:(mode==="voice"?"Voice call invitation: ":"Video call invitation: ")+url})});
-      await loadMessages(activeChatId,true);await refreshChats();callWindow.location.href=url;
-      say("Call link sent. Your chat members can open it to join.");
-    }catch(error){callWindow.close();say(error.message);}
+      await loadMessages(activeChatId,true);await refreshChats();
+      window.OXIDE_OPEN_CALL(url,mode);
+      say("Call opened inside OXIDE. Your chat members can join from the invitation.");
+    }catch(error){say(error.message);}
   };
   $("msg-image-file").addEventListener("change",()=>{$("msg-image-name").textContent=$("msg-image-file").files[0]?.name||"";});
   $("msg-call-voice").addEventListener("click",()=>window.OXIDE_START_CALL("voice"));
