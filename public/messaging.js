@@ -20,7 +20,7 @@
   function renderMessageText(container,value){
     const pieces=String(value||"").split(" ");
     pieces.forEach((piece,index)=>{
-      if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
+      if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";if(/(?:youtube\.com|youtu\.be)/i.test(piece)){link.addEventListener("click",event=>{if(typeof window.OXIDE_OPEN_BROWSER==="function"){event.preventDefault();window.OXIDE_OPEN_BROWSER(piece);}});}container.append(link);}
       else container.append(document.createTextNode(piece));
       if(index<pieces.length-1)container.append(document.createTextNode(" "));
     });
