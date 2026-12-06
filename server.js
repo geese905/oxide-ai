@@ -20,7 +20,7 @@ const MODEL = process.env.GROQ_MODEL?.trim() || "openai/gpt-oss-120b";
 const GROQ_BASE = "https://api.groq.com/openai/v1";
 
 app.disable("x-powered-by");
-app.use(express.json({ limit: "1mb" ,limit:'8mb'}));
+app.use(express.json({ limit: "8mb" }));
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 const messagingReady = attachMessaging(app);
 // Multiplayer tables reference oxide_users, so initialize them only after messaging creates the base tables.
