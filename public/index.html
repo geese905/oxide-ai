@@ -508,6 +508,7 @@ body.phone-mode .network-indicators{gap:7px}
       <h3>OXIDE MP3 Player</h3>
       <p style="color:var(--muted)">Upload your songs to your private OXIDE cloud music library. Songs and their embedded album art are saved together in your private cloud library. Maximum 15 MB per file and 100 MB total per account.</p>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
+      <p style="margin:4px 0;color:var(--muted);font-size:12px">Up to 50 MB per song · 500 MB total cloud storage per account.</p>
       <div class="coverflow-shell">
         <div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="coverflow-position">0 / 0</span></div>
         <div id="mp3-coverflow" class="coverflow" aria-label="Album cover carousel"><div class="coverflow-empty">Your album covers will appear here.</div></div>
@@ -1043,6 +1044,7 @@ $("mp3-files").addEventListener("change",async()=>{
   let uploaded=0;
   for(const file of files){
     try{
+      if(file.size>50*1024*1024)throw new Error(file.name+" is over the 50 MB per-song limit.");
       const response=await fetch("/api/account/audio",{method:"POST",credentials:"same-origin",headers:{"Content-Type":file.type||"application/octet-stream","X-Audio-Type":file.type||"audio/mpeg","X-File-Name":encodeURIComponent(file.name)},body:file});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.error||"Upload failed for "+file.name);
