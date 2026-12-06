@@ -17,6 +17,12 @@ button,textarea,input,select{font:inherit}button{cursor:pointer}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}.topbar{height:58px;flex-shrink:0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#0c0d10eF}.status{display:flex;align-items:center;gap:9px;color:var(--muted);font:12px monospace}.dot{width:8px;height:8px;border-radius:50%;background:#e05a2b}.dot.live{background:#22c55e}.dot.bad{background:#ef4444}.mobile-toggle{display:none}
 .messages{flex:1;overflow:auto;padding:28px 20px;display:flex;flex-direction:column;gap:20px}.hero{max-width:680px;margin:auto;text-align:center}.hero h1{font-size:36px;letter-spacing:.15em;margin:0 0 8px}.hero h1 span{color:var(--accent)}.hero p{color:var(--muted);margin:0 0 24px}.prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.prompt{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;text-align:left}.prompt:hover{border-color:var(--accent)}
 .msg{max-width:820px;width:100%;margin:auto;display:flex;gap:13px}.avatar{width:32px;height:32px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;font:700 11px monospace;background:var(--panel2);border:1px solid var(--line)}.msg.assistant .avatar{color:var(--accent);background:#e05a2b20;border-color:#e05a2b66}.content{min-width:0;flex:1;padding-top:2px;white-space:pre-wrap;overflow-wrap:anywhere}.content pre{white-space:pre;overflow:auto;background:#08090c;padding:12px;border:1px solid var(--line);border-radius:8px}.content code{font-family:ui-monospace,monospace;background:var(--panel2);padding:2px 4px;border-radius:4px}
+.content .code-window{margin:12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#080a0e;white-space:normal}
+.content .code-window-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 11px;background:var(--panel2);border-bottom:1px solid var(--line);color:var(--muted);font:11px/1.4 ui-monospace,monospace}
+.content .code-window button{border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);padding:4px 9px;font:11px system-ui;cursor:pointer}
+.content .code-window button:hover{border-color:var(--accent)}
+.content .code-window pre{margin:0;padding:13px;overflow:auto;white-space:pre;max-width:100%;color:#e6edf3;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}
+.content .message-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .composer-area{padding:12px 20px 20px}.composer{max-width:820px;margin:auto;display:flex;gap:10px;align-items:flex-end;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}.composer:focus-within{border-color:var(--accent)}#prompt{flex:1;resize:none;max-height:180px;min-height:28px;border:0;outline:0;background:transparent;color:var(--text);line-height:1.5}#prompt::placeholder{color:#777f90}.hint{max-width:820px;margin:6px auto 0;color:#727b8c;font-size:11px}
 .backdrop{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:18px;z-index:10}.backdrop.open{display:grid}.modal{width:min(480px,100%);background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:22px}.modal h2{margin:0 0 5px;font-size:19px}.modal p{margin:0 0 18px;color:var(--muted);font-size:13px}.field{margin:13px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.notice{max-width:820px;margin:0 auto;color:#fca5a5;font-size:13px}
 
@@ -637,10 +643,29 @@ function renderThreads() {
     row.append(name,del); threadsEl.append(row);
   }
 }
+function renderMessageContent(body, content) {
+  body.replaceChildren();
+  const parts=String(content??"").split(/```/);
+  parts.forEach((part,index)=>{
+    if(index%2===0){if(part){const text=document.createElement("div");text.className="message-text";text.textContent=part;body.append(text);}return;}
+    const newline=part.indexOf("\n");
+    const first=newline<0?part:part.slice(0,newline);
+    const hasLanguage=newline>=0&&!first.includes("\n")&&/^[\w.+#-]{1,24}$/.test(first.trim());
+    const language=hasLanguage?first.trim():"Code";
+    const code=hasLanguage?part.slice(newline+1):part;
+    const win=document.createElement("section");win.className="code-window";
+    const head=document.createElement("div");head.className="code-window-head";
+    const label=document.createElement("span");label.textContent=language;
+    const copy=document.createElement("button");copy.type="button";copy.textContent="Copy code";
+    copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code);copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy code",1400);}catch{copy.textContent="Select code to copy";}});
+    const pre=document.createElement("pre");const codeEl=document.createElement("code");codeEl.textContent=code;pre.append(codeEl);
+    head.append(label,copy);win.append(head,pre);body.append(win);
+  });
+}
 function addMessage(role, content) {
   const row=document.createElement("article"); row.className="msg "+role;
   const avatar=document.createElement("div"); avatar.className="avatar"; avatar.textContent=role==="user"?"YOU":"OX";
-  const body=document.createElement("div"); body.className="content"; body.textContent=content;
+  const body=document.createElement("div"); body.className="content"; renderMessageContent(body,content);
   row.append(avatar,body); messagesEl.append(row); messagesEl.scrollTop=messagesEl.scrollHeight;
 }
 function renderMessages() {
@@ -726,7 +751,7 @@ async function sendMessage(text) {
     const data=await response.json().catch(()=>({}));
     if(!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
     t.messages.push({role:"assistant",content:data.reply}); persist();
-    body.textContent=data.reply;
+    renderMessageContent(body,data.reply);
   } catch(err) {
     body.textContent="Error: "+err.message;
     // Keep the exact prompt available for retry instead of making the user retype it.
