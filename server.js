@@ -91,10 +91,18 @@ app.use((error, req, res, next) => {
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
-Promise.all([messagingReady, multiplayerReady]).then(() => {
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`OXIDE is running on http://localhost:${PORT}`);
-    if (!process.env.GROQ_API_KEY?.trim()) console.log("GROQ_API_KEY is missing. Create .env beside server.js and restart OXIDE.");
-    if (!process.env.DATABASE_URL) console.log("Messaging is waiting for DATABASE_URL.");
-  });
-}).catch(error => { console.error("OXIDE could not start:", error.message); process.exit(1); });
+// The website itself must stay available even if the optional database is down.
+// Messaging and multiplayer report their own initialization failures; they should not
+// prevent Express from serving the static app, health check, or AI endpoints.
+messagingReady.catch(error => {
+  console.error("OXIDE messaging is unavailable until the database is fixed:", error.message);
+});
+multiplayerReady.catch(error => {
+  console.error("OXIDE multiplayer is unavailable until the database is fixed:", error.message);
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`OXIDE is running on http://localhost:${PORT}`);
+  if (!process.env.GROQ_API_KEY?.trim()) console.log("GROQ_API_KEY is missing. Create .env beside server.js and restart OXIDE.");
+  if (!process.env.DATABASE_URL) console.log("Messaging is waiting for DATABASE_URL.");
+});
