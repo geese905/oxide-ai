@@ -561,6 +561,15 @@ export function attachMessaging(app) {
       res.status(201).json({ok:true,id:inserted.rows[0].id});
     }catch(error){next(error);}
   });
+  app.get("/api/messaging/conversations/:id/calls/incoming", ...auth, async(req,res,next)=>{
+    try{
+      const conversationId=Number(req.params.id),after=Math.max(0,Number(req.query.after)||0);
+      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[conversationId,req.oxideUser.id]);
+      if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
+      const found=await pool.query("SELECT id,call_id,sender_id,payload FROM oxide_call_signals WHERE conversation_id=$1 AND signal_type='invite' AND id>$2 AND sender_id<>$3 AND created_at>NOW()-INTERVAL '2 minutes' ORDER BY id ASC LIMIT 10",[conversationId,after,req.oxideUser.id]);
+      res.json({invites:found.rows});
+    }catch(error){next(error);}
+  });
   app.get("/api/messaging/conversations/:id/calls/:callId/signals", ...auth, async(req,res,next)=>{
     try{
       const conversationId=Number(req.params.id),callId=String(req.params.callId||"").slice(0,80),after=Math.max(0,Number(req.query.after)||0);
