@@ -244,7 +244,7 @@
     try {
       let imageData="";
       if(file){
-        if(!/^image\\/(png|jpeg|webp|gif)$/i.test(file.type))throw new Error("Choose a PNG, JPG, WEBP, or GIF image.");
+        if(!/^image\/(png|jpeg|webp|gif)$/i.test(file.type))throw new Error("Choose a PNG, JPG, WEBP, or GIF image.");
         if(file.size>5*1024*1024)throw new Error("Images must be 5 MB or smaller.");
         imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Could not read that image."));reader.readAsDataURL(file);});
       }
