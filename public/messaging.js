@@ -281,7 +281,7 @@
     await refreshChats();if(String(activeChatId)===String(chat.id))await loadMessages(chat.id,true);
   }
   window.OXIDE_SHARE_GAME = async game => {
-    try{const url=location.origin+"/?communityGame="+encodeURIComponent(game.id);await shareInChat("🎮 I shared a game with you: "+game.title+"\nOpen OXIDE → Multiplayer Arcade → Community Game Engine.\n"+url);}
+    try{const url=location.origin+"/?communityGame="+encodeURIComponent(game.id);await shareInChat("🎮 I shared a game with you: "+game.title+" | Open OXIDE → Multiplayer Arcade → Community Game Engine. Game #"+game.id+" | "+url);}
     catch(error){say(error.message);}
   };
   window.OXIDE_START_CALL = async mode => {
