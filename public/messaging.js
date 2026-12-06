@@ -138,9 +138,9 @@
           image.addEventListener("click",()=>window.open(image.src,"_blank","noopener"));
           bubble.append(image);
         }
-        if(message.username===currentUser.username||currentUser.role==="owner"||currentUser.role==="admin"){
+        if(message.username===currentUser.username){
           const remove=document.createElement("button");
-          remove.type="button";remove.className="secondary msg-delete-message";remove.textContent="Delete";
+          remove.type="button";remove.className="secondary msg-delete-message";remove.textContent="Delete";remove.title="Delete your message";
           remove.addEventListener("click",async()=>{
             if(!confirm("Delete this message for everyone in this chat?"))return;
             remove.disabled=true;remove.textContent="Deleting…";
