@@ -270,7 +270,24 @@ body.phone-mode .network-indicators{gap:7px}
 #msg-call-videos video{width:100%;height:100%;max-height:100%;object-fit:contain;background:#141820;border-radius:8px}
 #msg-call-controls{display:flex;justify-content:center;gap:8px;padding:10px}
 @media(max-width:600px){#msg-call-overlay{padding:0}#msg-call-dialog{width:100%;height:100dvh;border-radius:0}#msg-call-videos{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-#music-studio-overlay{position:fixed;inset:0;z-index:105;display:none;flex-direction:column;background:#090b10;color:#f1f3f7}#music-studio-overlay.open{display:flex}.music-studio-tabs{display:flex;gap:8px;padding:10px 14px;background:#111720;border-bottom:1px solid var(--line);overflow-x:auto}.music-studio-tabs button.active{border-color:var(--acid);color:var(--acid)}.music-studio-body{overflow:auto;flex:1;padding:16px;min-height:0}.music-studio-page{display:none}.music-studio-page.active{display:block}.music-studio-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.music-studio-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.emblem-editor{display:grid;grid-template-columns:minmax(240px,1fr) minmax(230px,340px);gap:16px;max-width:1100px;margin:auto}.emblem-canvas-wrap{width:min(100%,620px);margin:auto;aspect-ratio:1;background:#080b10;border:1px solid var(--line);border-radius:12px;overflow:hidden}.emblem-canvas-wrap canvas{width:100%;height:100%;display:block;touch-action:none}.emblem-tools{display:flex;flex-direction:column;gap:10px}.emblem-tools label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}.emblem-tools input:not([type=color]):not([type=range]){width:100%;padding:9px;background:#0c1118;border:1px solid var(--line);border-radius:7px;color:inherit}.emblem-tools input[type=color]{width:100%;height:36px}.emblem-layer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px;border:1px solid var(--line);border-radius:7px;cursor:pointer}.emblem-layer.selected{border-color:var(--acid)}@media(max-width:700px){.music-studio-columns,.emblem-editor{grid-template-columns:1fr}.music-studio-body{padding:10px}#music-studio-overlay .preview-topbar{height:50px;flex-basis:50px;padding:6px 10px}}</style>
+#music-studio-overlay{position:fixed;inset:0;z-index:105;display:none;flex-direction:column;background:#090b10;color:#f1f3f7}#music-studio-overlay.open{display:flex}.music-studio-tabs{display:flex;gap:8px;padding:10px 14px;background:#111720;border-bottom:1px solid var(--line);overflow-x:auto}.music-studio-tabs button.active{border-color:var(--acid);color:var(--acid)}.music-studio-body{overflow:auto;flex:1;padding:16px;min-height:0}.music-studio-page{display:none}.music-studio-page.active{display:block}.music-studio-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.music-studio-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.emblem-editor{display:grid;grid-template-columns:minmax(240px,1fr) minmax(230px,340px);gap:16px;max-width:1100px;margin:auto}.emblem-canvas-wrap{width:min(100%,620px);margin:auto;aspect-ratio:1;background:#080b10;border:1px solid var(--line);border-radius:12px;overflow:hidden}.emblem-canvas-wrap canvas{width:100%;height:100%;display:block;touch-action:none}.emblem-tools{display:flex;flex-direction:column;gap:10px}.emblem-tools label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}.emblem-tools input:not([type=color]):not([type=range]){width:100%;padding:9px;background:#0c1118;border:1px solid var(--line);border-radius:7px;color:inherit}.emblem-tools input[type=color]{width:100%;height:36px}.emblem-layer{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px;border:1px solid var(--line);border-radius:7px;cursor:pointer}.emblem-layer.selected{border-color:var(--acid)}
+.paint-editor{max-width:1500px;grid-template-columns:minmax(0,1fr) 270px;gap:12px;align-items:start}
+.paint-workspace{min-width:0;background:#c6c6c6;border:1px solid #777;box-shadow:inset 1px 1px #fff,inset -1px -1px #888;padding:8px;color:#111}
+.paint-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#dedede;border:1px solid #888;margin-bottom:8px}
+.paint-toolbar button{min-height:34px;padding:5px 9px;background:#eee;color:#111;border:1px solid #999;border-radius:2px;font-size:12px}
+.paint-toolbar button.active{background:#d2e5ff;border:2px solid #3268a8;padding:4px 8px}
+.paint-canvas-frame{background:#a9a9a9;padding:10px;border:1px solid #888;overflow:auto}
+.paint-canvas-frame .emblem-canvas-wrap{width:min(100%,760px);aspect-ratio:1;background:#fff;border:1px solid #555;border-radius:0;box-shadow:1px 1px 2px #555}
+.paint-canvas-frame canvas{background:#fff;cursor:crosshair;touch-action:none}
+.paint-status{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font:11px Arial,sans-serif;color:#222;padding:6px 2px 0}
+.paint-properties{background:#171d25;padding:12px;border:1px solid var(--line);border-radius:8px}
+.paint-property-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.paint-palette{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.paint-palette button{height:25px;border:1px solid #ffffff88;border-radius:2px;cursor:pointer}
+.paint-palette button:focus{outline:2px solid var(--acid);outline-offset:1px}
+.paint-save-actions{display:grid;gap:7px}
+@media(max-width:900px){.paint-editor{grid-template-columns:1fr}.paint-properties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.paint-properties>#emblem-layer-list,.paint-properties>#emblem-note{grid-column:1/-1}.paint-properties>.paint-palette{grid-column:1/-1}}
+@media(max-width:560px){.paint-properties{display:flex}.paint-status{font-size:10px}.paint-toolbar button{flex:1 0 auto}}@media(max-width:700px){.music-studio-columns,.emblem-editor{grid-template-columns:1fr}.music-studio-body{padding:10px}#music-studio-overlay .preview-topbar{height:50px;flex-basis:50px;padding:6px 10px}}</style>
 </head>
 <body>
 <aside class="sidebar" id="sidebar">
@@ -549,20 +566,36 @@ body.phone-mode .network-indicators{gap:7px}
       <div class="coverflow-shell"><div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="studio-coverflow-position">0 / 0</span></div><div id="studio-coverflow" class="coverflow"></div><div class="coverflow-controls"><button class="secondary" id="studio-flow-prev" type="button">Prev album</button><button class="secondary" id="studio-flow-next" type="button">Next album</button></div></div>
     </section>
     <section class="music-studio-page" id="music-tab-emblem">
-      <div class="emblem-editor">
-        <div class="emblem-canvas-wrap"><canvas id="emblem-canvas" width="512" height="512"></canvas></div>
-        <div class="emblem-tools">
-          <label>Album name<input id="emblem-album-name" maxlength="80" placeholder="My album"></label>
-          <label>Selected layer text<input id="emblem-text" maxlength="32" placeholder="Your text"></label>
-          <label>Color<input id="emblem-color" type="color" value="#c6ff00"></label>
-          <label>Background<input id="emblem-background" type="color" value="#101820"></label>
-          <label>Brush / shape size<input id="emblem-size" type="range" min="4" max="180" value="90"></label>
-          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-add-text" type="button">＋ Text layer</button><button class="secondary" id="emblem-add-shape" type="button">＋ Shape layer</button><button class="secondary" id="emblem-brush" type="button">Draw</button></div>
-          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-layer-up" type="button">Layer up</button><button class="secondary" id="emblem-layer-down" type="button">Layer down</button><button class="secondary" id="emblem-layer-delete" type="button">Delete layer</button></div>
-          <div id="emblem-layer-list" class="game-room-list"></div>
-          <div class="msg-inline" style="flex-wrap:wrap"><button id="save-emblem-album" type="button">Save album + cover</button><button class="secondary" id="apply-emblem-wallpaper" type="button">Use as OXIDE background</button></div>
-          <p id="emblem-note" role="status" style="color:var(--muted);font-size:12px">Build your cover with editable text, shapes, and freehand layers.</p>
+      <div class="emblem-editor paint-editor">
+        <div class="paint-workspace">
+          <div class="paint-toolbar" role="toolbar" aria-label="Drawing tools">
+            <button class="secondary active" data-paint-tool="pencil" type="button">✎ Pencil</button>
+            <button class="secondary" data-paint-tool="brush" type="button">🖌 Brush</button>
+            <button class="secondary" data-paint-tool="eraser" type="button">▱ Eraser</button>
+            <button class="secondary" data-paint-tool="line" type="button">／ Line</button>
+            <button class="secondary" data-paint-tool="rect" type="button">□ Rectangle</button>
+            <button class="secondary" data-paint-tool="ellipse" type="button">◯ Ellipse</button>
+            <button class="secondary" data-paint-tool="text" type="button">T Text</button>
+            <button class="secondary" id="paint-undo" type="button" title="Undo">↶</button>
+            <button class="secondary" id="paint-redo" type="button" title="Redo">↷</button>
+          </div>
+          <div class="paint-canvas-frame"><div class="emblem-canvas-wrap"><canvas id="emblem-canvas" width="512" height="512"></canvas></div></div>
+          <div class="paint-status"><span>Canvas: 512 × 512</span><span id="paint-tool-status">Pencil tool</span><span>Drag to draw · Select a tool above</span></div>
         </div>
+        <aside class="emblem-tools paint-properties">
+          <label>Album name<input id="emblem-album-name" maxlength="80" placeholder="My album"></label>
+          <div class="paint-property-row"><label>Color<input id="emblem-color" type="color" value="#c6ff00"></label><label>Background<input id="emblem-background" type="color" value="#101820"></label></div>
+          <label>Brush size <span id="paint-size-label">8 px</span><input id="emblem-size" type="range" min="1" max="64" value="8"></label>
+          <div class="paint-palette" aria-label="Quick colors">
+            <button type="button" data-paint-color="#000000" style="background:#000000" aria-label="Color #000000"></button><button type="button" data-paint-color="#ffffff" style="background:#ffffff" aria-label="Color #ffffff"></button><button type="button" data-paint-color="#808080" style="background:#808080" aria-label="Color #808080"></button><button type="button" data-paint-color="#c0c0c0" style="background:#c0c0c0" aria-label="Color #c0c0c0"></button><button type="button" data-paint-color="#ff0000" style="background:#ff0000" aria-label="Color #ff0000"></button><button type="button" data-paint-color="#ff8000" style="background:#ff8000" aria-label="Color #ff8000"></button><button type="button" data-paint-color="#ffff00" style="background:#ffff00" aria-label="Color #ffff00"></button><button type="button" data-paint-color="#80ff00" style="background:#80ff00" aria-label="Color #80ff00"></button><button type="button" data-paint-color="#00aa00" style="background:#00aa00" aria-label="Color #00aa00"></button><button type="button" data-paint-color="#00ffff" style="background:#00ffff" aria-label="Color #00ffff"></button><button type="button" data-paint-color="#0080ff" style="background:#0080ff" aria-label="Color #0080ff"></button><button type="button" data-paint-color="#0000ff" style="background:#0000ff" aria-label="Color #0000ff"></button><button type="button" data-paint-color="#8000ff" style="background:#8000ff" aria-label="Color #8000ff"></button><button type="button" data-paint-color="#ff00ff" style="background:#ff00ff" aria-label="Color #ff00ff"></button><button type="button" data-paint-color="#ff80c0" style="background:#ff80c0" aria-label="Color #ff80c0"></button><button type="button" data-paint-color="#8b4513" style="background:#8b4513" aria-label="Color #8b4513"></button>
+          </div>
+          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="paint-open-image" type="button">Open image</button><input id="paint-image-file" type="file" accept="image/*" hidden><button class="secondary" id="paint-clear" type="button">Clear canvas</button></div>
+          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-add-text" type="button">＋ Add text</button><button class="secondary" id="emblem-add-shape" type="button">＋ Add shape</button></div>
+          <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-layer-up" type="button">Bring forward</button><button class="secondary" id="emblem-layer-down" type="button">Send backward</button><button class="secondary" id="emblem-layer-delete" type="button">Delete layer</button></div>
+          <div id="emblem-layer-list" class="game-room-list"></div>
+          <div class="paint-save-actions"><button id="save-emblem-album" type="button">Save album + cover</button><button class="secondary" id="apply-emblem-wallpaper" type="button">Use as OXIDE background</button></div>
+          <p id="emblem-note" role="status" style="color:var(--muted);font-size:12px">A simple paint workspace for drawing, shapes, text, and album artwork.</p>
+        </aside>
       </div>
     </section>
   </div>
@@ -1090,7 +1123,7 @@ $("studio-flow-prev").addEventListener("click",()=>{if(musicAlbums.length){studi
 $("studio-flow-next").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex+1)%musicAlbums.length;renderStudioCoverflow();}});
 function renderEmblem(){
  if(!emblemCtx)return;const c=emblemCanvas;emblemCtx.clearRect(0,0,c.width,c.height);emblemCtx.fillStyle=emblemBackground;emblemCtx.fillRect(0,0,c.width,c.height);
- emblemCtx.strokeStyle="#ffffff18";emblemCtx.lineWidth=1;for(let n=0;n<=512;n+=32){emblemCtx.beginPath();emblemCtx.moveTo(n,0);emblemCtx.lineTo(n,512);emblemCtx.stroke();emblemCtx.beginPath();emblemCtx.moveTo(0,n);emblemCtx.lineTo(512,n);emblemCtx.stroke();}
+ 
  if(emblemBaseImage){const scale=Math.min(512/emblemBaseImage.width,512/emblemBaseImage.height);const w=emblemBaseImage.width*scale,h=emblemBaseImage.height*scale;emblemCtx.drawImage(emblemBaseImage,(512-w)/2,(512-h)/2,w,h);}
  emblemLayers.forEach((layer,i)=>{emblemCtx.save();emblemCtx.translate(layer.x,layer.y);emblemCtx.rotate((layer.rotation||0)*Math.PI/180);emblemCtx.fillStyle=layer.color;emblemCtx.strokeStyle=layer.color;emblemCtx.lineWidth=layer.size/12;
   if(layer.type==="text"){emblemCtx.font="900 "+layer.size+"px Impact, sans-serif";emblemCtx.textAlign="center";emblemCtx.textBaseline="middle";emblemCtx.shadowColor=layer.color;emblemCtx.shadowBlur=8;emblemCtx.fillText(layer.text||"OXIDE",0,0,440);}
@@ -1098,7 +1131,10 @@ function renderEmblem(){
   else if(layer.type==="triangle"){emblemCtx.beginPath();emblemCtx.moveTo(0,-layer.size/2);emblemCtx.lineTo(layer.size/2,layer.size/2);emblemCtx.lineTo(-layer.size/2,layer.size/2);emblemCtx.closePath();emblemCtx.fill();}
   else if(layer.type==="square"){emblemCtx.fillRect(-layer.size/2,-layer.size/2,layer.size,layer.size);}
   else if(layer.type==="star"){emblemCtx.beginPath();for(let k=0;k<10;k++){const rad=k%2?layer.size*.22:layer.size*.5,ang=-Math.PI/2+k*Math.PI/5;const x=Math.cos(ang)*rad,y=Math.sin(ang)*rad;k?emblemCtx.lineTo(x,y):emblemCtx.moveTo(x,y);}emblemCtx.closePath();emblemCtx.fill();}
-  else if(layer.type==="draw"){emblemCtx.lineCap="round";emblemCtx.lineJoin="round";emblemCtx.lineWidth=layer.size;emblemCtx.beginPath();(layer.points||[]).forEach((p,j)=>j?emblemCtx.lineTo(p.x-layer.x,p.y-layer.y):emblemCtx.moveTo(p.x-layer.x,p.y-layer.y));emblemCtx.stroke();}
+  else if(layer.type==="draw"||layer.type==="erase"){emblemCtx.save();if(layer.type==="erase")emblemCtx.globalCompositeOperation="destination-out";emblemCtx.lineCap="round";emblemCtx.lineJoin="round";emblemCtx.lineWidth=layer.size;emblemCtx.beginPath();(layer.points||[]).forEach((p,j)=>j?emblemCtx.lineTo(p.x-layer.x,p.y-layer.y):emblemCtx.moveTo(p.x-layer.x,p.y-layer.y));emblemCtx.stroke();emblemCtx.restore();}
+  else if(layer.type==="line"){emblemCtx.lineWidth=layer.size;emblemCtx.beginPath();emblemCtx.moveTo(layer.x,layer.y);emblemCtx.lineTo(layer.x2,layer.y2);emblemCtx.stroke();}
+  else if(layer.type==="rect"){emblemCtx.lineWidth=layer.size;emblemCtx.strokeRect(Math.min(layer.x,layer.x2),Math.min(layer.y,layer.y2),Math.abs(layer.x2-layer.x),Math.abs(layer.y2-layer.y));}
+  else if(layer.type==="ellipse"){emblemCtx.lineWidth=layer.size;emblemCtx.beginPath();emblemCtx.ellipse((layer.x+layer.x2)/2,(layer.y+layer.y2)/2,Math.abs(layer.x2-layer.x)/2,Math.abs(layer.y2-layer.y)/2,0,0,Math.PI*2);emblemCtx.stroke();}
   if(i===emblemSelected){emblemCtx.strokeStyle="#ffffff";emblemCtx.lineWidth=2;emblemCtx.setLineDash([7,5]);emblemCtx.strokeRect(-layer.size*.58,-layer.size*.58,layer.size*1.16,layer.size*1.16);}
   emblemCtx.restore();
  });
@@ -1121,10 +1157,33 @@ $("emblem-background").addEventListener("input",e=>{emblemBackground=e.target.va
 $("emblem-color").addEventListener("input",()=>{if(emblemSelected>=0){emblemLayers[emblemSelected].color=$("emblem-color").value;renderEmblem();}});
 $("emblem-text").addEventListener("input",()=>{if(emblemSelected>=0&&emblemLayers[emblemSelected].type==="text"){emblemLayers[emblemSelected].text=$("emblem-text").value;renderEmblem();}});
 $("emblem-size").addEventListener("input",()=>{if(emblemSelected>=0){emblemLayers[emblemSelected].size=Number($("emblem-size").value);renderEmblem();}});
+let paintTool="pencil",paintUndo=[],paintRedo=[],paintStart=null;
+function paintSnapshot(){return JSON.stringify({layers:emblemLayers,background:emblemBackground});}
+function paintRemember(){paintUndo.push(paintSnapshot());if(paintUndo.length>40)paintUndo.shift();paintRedo=[];paintHistoryButtons();}
+function paintRestore(snapshot){const d=JSON.parse(snapshot);emblemLayers=d.layers||[];emblemBackground=d.background||"#ffffff";$("emblem-background").value=emblemBackground;emblemSelected=-1;renderEmblem();paintHistoryButtons();}
+function paintHistoryButtons(){$("paint-undo").disabled=!paintUndo.length;$("paint-redo").disabled=!paintRedo.length;}
+function setPaintTool(tool){paintTool=tool;emblemMode=tool==="pencil"||tool==="brush"||tool==="eraser"?"draw":"select";document.querySelectorAll("[data-paint-tool]").forEach(b=>b.classList.toggle("active",b.dataset.paintTool===tool));$("paint-tool-status").textContent=tool.charAt(0).toUpperCase()+tool.slice(1)+" tool";}
+document.querySelectorAll("[data-paint-tool]").forEach(b=>b.addEventListener("click",()=>setPaintTool(b.dataset.paintTool)));
+document.querySelectorAll("[data-paint-color]").forEach(b=>b.addEventListener("click",()=>{$("emblem-color").value=b.dataset.paintColor;$("emblem-color").dispatchEvent(new Event("input"));}));
+$("emblem-size").addEventListener("input",()=>{$("paint-size-label").textContent=$("emblem-size").value+" px";});
+$("paint-undo").addEventListener("click",()=>{if(!paintUndo.length)return;paintRedo.push(paintSnapshot());paintRestore(paintUndo.pop());});
+$("paint-redo").addEventListener("click",()=>{if(!paintRedo.length)return;paintUndo.push(paintSnapshot());paintRestore(paintRedo.pop());});
+$("paint-open-image").addEventListener("click",()=>$("paint-image-file").click());
+$("paint-image-file").addEventListener("change",e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith("image/"))return;paintRemember();const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{emblemBaseImage=img;emblemLayers=[];renderEmblem();$("emblem-note").textContent="Image opened. Draw or add text over it, then save.";};img.src=reader.result;};reader.readAsDataURL(file);e.target.value="";});
+$("paint-clear").addEventListener("click",()=>{paintRemember();emblemBaseImage=null;emblemLayers=[];emblemSelected=-1;emblemBackground="#ffffff";$("emblem-background").value=emblemBackground;renderEmblem();});
 function emblemPoint(e){const r=emblemCanvas.getBoundingClientRect();return{x:(e.clientX-r.left)*512/r.width,y:(e.clientY-r.top)*512/r.height};}
-emblemCanvas.addEventListener("pointerdown",e=>{const p=emblemPoint(e);emblemCanvas.setPointerCapture(e.pointerId);if(emblemMode==="draw"){addEmblemLayer("draw");emblemDrawing=emblemLayers[emblemSelected];emblemDrawing.points.push(p);renderEmblem();}else{let found=-1;for(let i=emblemLayers.length-1;i>=0;i--){const l=emblemLayers[i];if(Math.abs(p.x-l.x)<l.size*.65&&Math.abs(p.y-l.y)<l.size*.65){found=i;break;}}emblemSelected=found;emblemDrawing=found>=0?{layer:emblemLayers[found],start:p,origin:{x:emblemLayers[found].x,y:emblemLayers[found].y}}:null;renderEmblem();}});
-emblemCanvas.addEventListener("pointermove",e=>{if(!emblemDrawing)return;const p=emblemPoint(e);if(emblemMode==="draw"&&emblemDrawing.points)emblemDrawing.points.push(p);else if(emblemDrawing.layer){emblemDrawing.layer.x=emblemDrawing.origin.x+p.x-emblemDrawing.start.x;emblemDrawing.layer.y=emblemDrawing.origin.y+p.y-emblemDrawing.start.y;}renderEmblem();});
-emblemCanvas.addEventListener("pointerup",()=>{emblemDrawing=null;});
+emblemCanvas.addEventListener("pointerdown",e=>{
+ const p=emblemPoint(e);emblemCanvas.setPointerCapture(e.pointerId);paintStart=p;paintRemember();const color=$("emblem-color").value,size=Number($("emblem-size").value);
+ if(paintTool==="text"){const value=prompt("Enter text to add to the canvas:","Text");if(value){emblemLayers.push({type:"text",x:p.x,y:p.y,size:Math.max(16,size*3),color,text:value});emblemSelected=emblemLayers.length-1;}paintStart=null;renderEmblem();return;}
+ if(["pencil","brush","eraser"].includes(paintTool)){const type=paintTool==="eraser"?"erase":"draw";const layer={type,x:p.x,y:p.y,size:paintTool==="pencil"?Math.max(1,size*.35):size,color,points:[p]};emblemLayers.push(layer);emblemSelected=emblemLayers.length-1;emblemDrawing=layer;}
+ else if(["line","rect","ellipse"].includes(paintTool)){const layer={type:paintTool,x:p.x,y:p.y,x2:p.x,y2:p.y,size,color};emblemLayers.push(layer);emblemSelected=emblemLayers.length-1;emblemDrawing=layer;}
+ else{let found=-1;for(let i=emblemLayers.length-1;i>=0;i--){const l=emblemLayers[i];if(Math.abs(p.x-l.x)<Math.max(18,l.size*.65)&&Math.abs(p.y-l.y)<Math.max(18,l.size*.65)){found=i;break;}}emblemSelected=found;emblemDrawing=found>=0?{layer:emblemLayers[found],start:p,origin:{x:emblemLayers[found].x,y:emblemLayers[found].y}}:null;}
+ renderEmblem();
+});
+emblemCanvas.addEventListener("pointermove",e=>{if(!emblemDrawing)return;const p=emblemPoint(e);if(emblemDrawing.points)emblemDrawing.points.push(p);else if(["line","rect","ellipse"].includes(emblemDrawing.type)){emblemDrawing.x2=p.x;emblemDrawing.y2=p.y;}else if(emblemDrawing.layer){emblemDrawing.layer.x=emblemDrawing.origin.x+p.x-emblemDrawing.start.x;emblemDrawing.layer.y=emblemDrawing.origin.y+p.y-emblemDrawing.start.y;}renderEmblem();});
+function finishPaintStroke(){emblemDrawing=null;paintStart=null;}
+emblemCanvas.addEventListener("pointerup",finishPaintStroke);emblemCanvas.addEventListener("pointercancel",finishPaintStroke);
+paintHistoryButtons();setPaintTool("pencil");
 $("apply-emblem-wallpaper").addEventListener("click",()=>{
  try{const data=emblemCanvas.toDataURL("image/jpeg",0.78);appearance.wallpaper=data;applyAppearance();persist();$("emblem-note").textContent="Custom artwork applied as your OXIDE background and saved in your appearance settings.";}
  catch(error){$("emblem-note").textContent="Could not apply this artwork. Try a simpler design.";}
