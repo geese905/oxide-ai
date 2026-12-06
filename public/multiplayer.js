@@ -115,6 +115,7 @@
     discardSelection.clear();
     $("game-room-code").value = activeCode;
     $("game-active-room").hidden = false;
+    $("game-active-room").classList.add("is-fullscreen");
     renderRoom(room);
     say("At table " + activeCode + ". Invite friends with the code.");
     clearInterval(roomTimer);
@@ -174,6 +175,7 @@
   function renderRoom(room) {
     const panel = $("game-active-room");
     panel.hidden = false;
+    panel.classList.add("is-fullscreen");
     const isPoker = room.game === "poker";
     $("game-table").classList.toggle("poker-table", isPoker);
     $("game-table").classList.toggle("blackjack-table", !isPoker);
@@ -289,6 +291,7 @@
       clearInterval(roomTimer);
       roomTimer = null;
       $("game-active-room").hidden = true;
+      $("game-active-room").classList.remove("is-fullscreen");
       say("You left the table.");
       await refreshRooms();
     } catch (error) {
@@ -304,6 +307,7 @@
       activeCode=null;currentRoom=null;discardSelection.clear();
       clearInterval(roomTimer);roomTimer=null;
       $("game-active-room").hidden=true;
+      $("game-active-room").classList.remove("is-fullscreen");
       say("Card table deleted.");
       await refreshRooms();
     } catch(error) { say(error.message); }
