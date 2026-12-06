@@ -79,6 +79,9 @@ async function initialize() {
       sender_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
       body VARCHAR(2000) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE oxide_messages ADD COLUMN IF NOT EXISTS image_data BYTEA;
+    ALTER TABLE oxide_messages ADD COLUMN IF NOT EXISTS image_type VARCHAR(80);
+    ALTER TABLE oxide_messages ADD COLUMN IF NOT EXISTS image_name VARCHAR(180);
     CREATE INDEX IF NOT EXISTS oxide_messages_conversation_idx ON oxide_messages(conversation_id,id DESC);
     CREATE INDEX IF NOT EXISTS oxide_members_user_idx ON oxide_members(user_id,conversation_id);
     CREATE INDEX IF NOT EXISTS oxide_sessions_expiry_idx ON oxide_sessions(expires_at);
@@ -226,6 +229,13 @@ export function attachMessaging(app) {
   });
   app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:publicUser(req.oxideUser)}));
   // Community Game Lab: every write is scoped to the signed-in creator.
+  app.get("/api/community/games/:id", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query("SELECT g.id,g.title,g.description,g.html,g.created_at,g.updated_at,u.username AS creator,(g.author_id=$1) AS mine FROM oxide_community_games g JOIN oxide_users u ON u.id=g.author_id WHERE g.id=$2",[req.oxideUser.id,req.params.id]);
+      if(!found.rowCount)return res.status(404).json({error:"Community game not found."});
+      res.json({game:found.rows[0]});
+    }catch(error){next(error);}
+  });
   app.get("/api/community/games", ...auth, async(req,res,next)=>{
     try{
       const found=await pool.query(`
@@ -479,19 +489,39 @@ export function attachMessaging(app) {
       if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:"Conversation not found."});
       const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
       if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
-      const found=await pool.query("SELECT m.id,m.body,m.created_at,u.username FROM oxide_messages m JOIN oxide_users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.id DESC LIMIT 100",[id]);
+      const found=await pool.query("SELECT m.id,m.body,m.created_at,m.image_type,m.image_name,u.username FROM oxide_messages m JOIN oxide_users u ON u.id=m.sender_id WHERE m.conversation_id=$1 ORDER BY m.id DESC LIMIT 100",[id]);
       res.json({messages:found.rows.reverse()});
     }catch(error){next(error);}
   });
   app.post("/api/messaging/conversations/:id/messages", ...auth, async(req,res,next)=>{
     try{
-      const id=Number(req.params.id), message=String(req.body?.body||"").trim();
+      const id=Number(req.params.id), message=String(req.body?.body||"").trim(), image=String(req.body?.imageData||"");
       if(!Number.isSafeInteger(id)||id<1)return res.status(404).json({error:"Conversation not found."});
-      if(!message||message.length>2000)return res.status(400).json({error:"Messages must be between 1 and 2,000 characters."});
+      if(message.length>2000||(!message&&!image))return res.status(400).json({error:"Add a message or choose an image. Text is limited to 2,000 characters."});
+      let imageBuffer=null,imageType=null,imageName=null;
+      if(image){
+        const match=image.match(/^data:(image\\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)$/i);
+        if(!match)return res.status(415).json({error:"Use a PNG, JPG, WEBP, or GIF image."});
+        imageBuffer=Buffer.from(match[2],"base64");imageType=match[1].toLowerCase();
+        if(!imageBuffer.length||imageBuffer.length>5*1024*1024)return res.status(413).json({error:"Images must be 5 MB or smaller."});
+        imageName=String(req.body?.imageName||"image").replace(/[\\/\\r\\n\\0]/g,"_").slice(0,180);
+      }
       const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
       if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
-      const inserted=await pool.query("INSERT INTO oxide_messages(conversation_id,sender_id,body) VALUES($1,$2,$3) RETURNING id,body,created_at",[id,req.oxideUser.id,message]);
+      const inserted=await pool.query("INSERT INTO oxide_messages(conversation_id,sender_id,body,image_data,image_type,image_name) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,created_at,image_type,image_name",[id,req.oxideUser.id,message,imageBuffer,imageType,imageName]);
       res.status(201).json({message:{...inserted.rows[0],username:req.oxideUser.username}});
+    }catch(error){next(error);}
+  });
+  app.get("/api/messaging/conversations/:id/messages/:messageId/image", ...auth, async(req,res,next)=>{
+    try{
+      const id=Number(req.params.id),messageId=Number(req.params.messageId);
+      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
+      if(!member.rowCount)return res.status(404).end();
+      const found=await pool.query("SELECT image_data,image_type,image_name FROM oxide_messages WHERE id=$1 AND conversation_id=$2 AND image_data IS NOT NULL",[messageId,id]);
+      if(!found.rowCount)return res.status(404).end();
+      res.setHeader("Content-Type",found.rows[0].image_type);
+      res.setHeader("Content-Disposition","inline; filename*=UTF-8''"+encodeURIComponent(found.rows[0].image_name||"image"));
+      res.setHeader("Cache-Control","private, no-store");res.send(found.rows[0].image_data);
     }catch(error){next(error);}
   });
   app.delete("/api/messaging/conversations/:id/messages/:messageId", ...auth, async(req,res,next)=>{
