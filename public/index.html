@@ -1001,18 +1001,21 @@ function playMp3Item(index){
   $("mp3-note").textContent="Playing "+mp3Items[index].name+" ("+(index+1)+" of "+mp3Items.length+").";
   [...$("mp3-cloud-list").children].forEach((el,i)=>el.style.borderColor=i===index?"var(--acid)":"var(--line)");
 }
-async function playCloudTrack(index){
+function playCloudTrack(index){
   if(index<0||index>=cloudAudioTracks.length)return;
   const track=cloudAudioTracks[index];
-  try{
-    const response=await fetch("/api/account/audio/"+encodeURIComponent(track.id),{credentials:"same-origin"});
-    if(!response.ok)throw new Error("Could not load this song.");
-    const blob=await response.blob();clearMp3Urls();const url=URL.createObjectURL(blob);mp3Urls=[url];mp3Items=cloudAudioTracks.map(item=>({name:item.filename,id:item.id}));mp3Index=index;
-    $("mp3-audio").src=url;$("mp3-audio").play().catch(()=>{});
-    $("mp3-note").textContent="Playing "+track.filename+" ("+(index+1)+" of "+cloudAudioTracks.length+").";
-    [...$("mp3-cloud-list").children].forEach((el,i)=>el.style.borderColor=i===index?"var(--acid)":"var(--line)");
-    renderCoverflow();
-  }catch(error){$("mp3-note").textContent=error.message;}
+  mp3Index=index;
+  mp3Items=cloudAudioTracks.map(item=>({name:item.filename,id:item.id}));
+  const audio=$("mp3-audio");
+  // Stream directly from the authenticated endpoint instead of downloading the
+  // entire MP3 before playback; this makes Prev/Next respond immediately.
+  audio.src="/api/account/audio/"+encodeURIComponent(track.id);
+  audio.load();
+  const playPromise=audio.play();
+  if(playPromise&&typeof playPromise.catch==="function")playPromise.catch(()=>{$("mp3-note").textContent="Ready to play "+track.filename+". Press Play if playback did not start.";});
+  $("mp3-note").textContent="Playing "+track.filename+" ("+(index+1)+" of "+cloudAudioTracks.length+").";
+  [...$("mp3-cloud-list").children].forEach((el,i)=>el.style.borderColor=i===index?"var(--acid)":"var(--line)");
+  renderCoverflow();
 }
 async function loadCloudAudio(){
   if(!oxideAccount){$("mp3-cloud-list").textContent="Sign in to see your cloud songs.";return;}
