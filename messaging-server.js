@@ -100,6 +100,18 @@ async function initialize() {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_call_signals (
+      id BIGSERIAL PRIMARY KEY,
+      conversation_id BIGINT NOT NULL REFERENCES oxide_conversations(id) ON DELETE CASCADE,
+      call_id VARCHAR(80) NOT NULL,
+      sender_id BIGINT NOT NULL REFERENCES oxide_users(id) ON DELETE CASCADE,
+      signal_type VARCHAR(16) NOT NULL CHECK(signal_type IN ('invite','offer','answer','ice','end','reject')),
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS oxide_call_signals_lookup_idx ON oxide_call_signals(conversation_id,call_id,id);
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS oxide_user_data (
       user_id BIGINT PRIMARY KEY REFERENCES oxide_users(id) ON DELETE CASCADE,
       data JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -533,6 +545,29 @@ export function attachMessaging(app) {
       const removed=await pool.query("DELETE FROM oxide_messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 RETURNING id",[messageId,id,req.oxideUser.id]);
       if(!removed.rowCount)return res.status(404).json({error:"Message not found or you do not have permission to delete it."});
       res.json({ok:true});
+    }catch(error){next(error);}
+  });
+  app.post("/api/messaging/conversations/:id/calls/:callId/signals", ...auth, async(req,res,next)=>{
+    try{
+      const conversationId=Number(req.params.id),callId=String(req.params.callId||"").slice(0,80);
+      const type=String(req.body?.type||"");
+      const allowed=["invite","offer","answer","ice","end","reject"];
+      if(!Number.isSafeInteger(conversationId)||conversationId<1||!/^[a-zA-Z0-9_-]{8,80}$/.test(callId)||!allowed.includes(type))return res.status(400).json({error:"Invalid call signal."});
+      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[conversationId,req.oxideUser.id]);
+      if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
+      const payload=req.body?.payload&&typeof req.body.payload==="object"?req.body.payload:{};
+      if(JSON.stringify(payload).length>20000)return res.status(413).json({error:"Call signal is too large."});
+      const inserted=await pool.query("INSERT INTO oxide_call_signals(conversation_id,call_id,sender_id,signal_type,payload) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id",[conversationId,callId,req.oxideUser.id,type,JSON.stringify(payload)]);
+      res.status(201).json({ok:true,id:inserted.rows[0].id});
+    }catch(error){next(error);}
+  });
+  app.get("/api/messaging/conversations/:id/calls/:callId/signals", ...auth, async(req,res,next)=>{
+    try{
+      const conversationId=Number(req.params.id),callId=String(req.params.callId||"").slice(0,80),after=Math.max(0,Number(req.query.after)||0);
+      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[conversationId,req.oxideUser.id]);
+      if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
+      const found=await pool.query("SELECT id,sender_id,signal_type,payload FROM oxide_call_signals WHERE conversation_id=$1 AND call_id=$2 AND id>$3 AND sender_id<>$4 ORDER BY id ASC LIMIT 100",[conversationId,callId,after,req.oxideUser.id]);
+      res.json({signals:found.rows});
     }catch(error){next(error);}
   });
   app.get("/api/messaging/ready", async(_req,res)=>{
