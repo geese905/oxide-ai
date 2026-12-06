@@ -156,6 +156,41 @@ async function initialize() {
   `);
   console.log("OXIDE messaging database is ready.");
 }
+function extractId3Cover(audio){
+  if(!Buffer.isBuffer(audio)||audio.length<20||audio.toString("ascii",0,3)!=="ID3")return null;
+  const version=audio[3];if(version<3||version>4)return null;
+  const tagSize=(audio[6]&127)*2097152+(audio[7]&127)*16384+(audio[8]&127)*128+(audio[9]&127);
+  const tagEnd=Math.min(audio.length,10+tagSize);let offset=10;
+  if(audio[5]&0x40){
+    if(offset+4>tagEnd)return null;
+    const extSize=version===4?((audio[offset]&127)*2097152+(audio[offset+1]&127)*16384+(audio[offset+2]&127)*128+(audio[offset+3]&127)):audio.readUInt32BE(offset);
+    offset+=4+extSize;
+  }
+  while(offset+10<=tagEnd){
+    const frameId=audio.toString("ascii",offset,offset+4);
+    if(!/^[A-Z0-9]{4}$/.test(frameId))break;
+    const frameSize=version===4?((audio[offset+4]&127)*2097152+(audio[offset+5]&127)*16384+(audio[offset+6]&127)*128+(audio[offset+7]&127)):audio.readUInt32BE(offset+4);
+    if(frameSize<=0||offset+10+frameSize>tagEnd)break;
+    const bodyStart=offset+10,bodyEnd=bodyStart+frameSize;
+    if(frameId==="APIC"&&frameSize>5){
+      const encoding=audio[bodyStart];let cursor=bodyStart+1;
+      const mimeEnd=audio.indexOf(0,cursor);
+      if(mimeEnd<0||mimeEnd>=bodyEnd){offset=bodyEnd;continue;}
+      const mime=audio.toString("latin1",cursor,mimeEnd).toLowerCase();cursor=mimeEnd+2;
+      const wide=encoding===1||encoding===2;let descEnd=-1;
+      if(wide){for(let p=cursor;p+1<bodyEnd;p+=2)if(audio[p]===0&&audio[p+1]===0){descEnd=p;break;}if(descEnd>=0)cursor=descEnd+2;}
+      else{descEnd=audio.indexOf(0,cursor);if(descEnd>=0&&descEnd<bodyEnd)cursor=descEnd+1;}
+      if(cursor<bodyEnd){
+        const image=audio.subarray(cursor,bodyEnd);
+        const detected=image.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))?"image/png":(image[0]===255&&image[1]===216?"image/jpeg":mime.startsWith("image/")?mime:"");
+        if(detected&&image.length<=5*1024*1024)return {data:image,mime:detected};
+      }
+    }
+    offset=bodyEnd;
+  }
+  return null;
+}
+
 const ready = initialize().catch(error => {
   console.error("OXIDE messaging database initialization failed:", error.message);
   throw error;
@@ -331,6 +366,17 @@ export function attachMessaging(app) {
       if(Number(usage.rows[0].bytes)+req.body.length>100*1024*1024)return res.status(413).json({error:"Your cloud music storage limit is 100 MB per account."});
       const made=await pool.query("INSERT INTO oxide_audio_tracks(user_id,filename,mime_type,file_data,file_size) VALUES($1,$2,$3,$4,$5) RETURNING id,filename,mime_type,file_size,created_at",[req.oxideUser.id,filename,mime,req.body,req.body.length]);
       res.status(201).json({track:made.rows[0]});
+    }catch(error){next(error);}
+  });
+  app.get("/api/account/audio/:id/cover", ...auth, async(req,res,next)=>{
+    try{
+      const found=await pool.query("SELECT file_data FROM oxide_audio_tracks WHERE id=$1 AND user_id=$2",[req.params.id,req.oxideUser.id]);
+      if(!found.rowCount)return res.status(404).json({error:"Song not found in your cloud library."});
+      const cover=extractId3Cover(found.rows[0].file_data);
+      if(!cover)return res.status(404).json({error:"This song has no embedded album artwork."});
+      res.setHeader("Content-Type",cover.mime);
+      res.setHeader("Cache-Control","private, max-age=3600");
+      res.send(cover.data);
     }catch(error){next(error);}
   });
   app.get("/api/account/audio/:id", ...auth, async(req,res,next)=>{
