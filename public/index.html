@@ -511,7 +511,7 @@ body.phone-mode .network-indicators{gap:7px}
       <div class="coverflow-shell">
         <div class="coverflow-heading"><strong>ALBUM COVER FLOW</strong><span id="coverflow-position">0 / 0</span></div>
         <div id="mp3-coverflow" class="coverflow" aria-label="Album cover carousel"><div class="coverflow-empty">Your album covers will appear here.</div></div>
-        <div class="coverflow-controls"><button class="secondary" id="coverflow-prev" type="button">Previous album</button><button class="secondary" id="coverflow-next" type="button">Next album</button></div>
+        <div class="coverflow-controls"><button class="secondary" id="coverflow-prev" type="button">Prev song</button><button class="secondary" id="coverflow-next" type="button">Next song</button></div>
       </div>
       <div id="mp3-list" style="display:flex;flex-direction:column;gap:6px;margin:12px 0"></div>
       <div class="msg-inline" style="justify-content:flex-start;flex-wrap:wrap">
@@ -891,7 +891,7 @@ $("unlock-secret").addEventListener("click",()=>{
 });
 $("secret-code").addEventListener("keydown",e=>{if(e.key==="Enter")$("unlock-secret").click();});
 $("close-secret").addEventListener("click",closeSecretPanel);
-$("secret-backdrop").addEventListener("click",e=>{if(e.target===$("secret-backdrop"))closeSecretPanel();});
+// Clicking outside the secret panel does not close it; use the explicit Close button.
 function showSecretHome(){
   pauseNonMp3Media();
   document.querySelectorAll(".secret-view").forEach(v=>v.classList.remove("active"));
