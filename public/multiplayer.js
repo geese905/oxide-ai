@@ -9,6 +9,7 @@
   let discardSelection = new Set();
   let refreshInFlight = false;
   let roomInFlight = false;
+  let actionInFlight = false;
 
   const api = async (url, options = {}) => {
     const response = await fetch(url, {
@@ -251,21 +252,23 @@
       players.append(seat);
     });
 
+    const readyCount = Number(room.readyCount ?? room.players.filter(player=>player.status==="ready").length);
     $("game-status").textContent = room.winner || (
       room.phase === "waiting"
-        ? "Waiting for players. The host can deal when at least two players are seated."
+        ? readyCount + "/" + room.players.length + " players ready. Everyone press Ready Up and OXIDE will deal automatically."
         : "Phase: " + room.phase + (room.turn ? " · Turn: @" + room.turn : "")
     );
 
     const isHost = room.hostUsername === me;
-    const hostCanStart = isHost && room.phase === "waiting" && room.players.length >= 2;
-    $("game-start").hidden = !(isHost && room.phase === "waiting");
+    const mySeat = room.players.find(player=>player.username===me);
+    $("game-start").hidden = room.phase !== "waiting";
+    $("game-start").disabled = actionInFlight;
+    $("game-start").textContent = mySeat?.status === "ready" ? "Cancel Ready" : "Ready Up";
     rematchButton.hidden = !(isHost && ["finished","showdown"].includes(room.phase));
     $("game-leave").hidden = false;
     $("game-delete").hidden = !isHost;
     $("game-delete").disabled = !isHost;
     $("game-start").disabled = !hostCanStart;
-    $("game-start").textContent = "Deal cards";
     $("game-blackjack-actions").hidden = isPoker || room.phase !== "playing";
     $("game-poker-actions").hidden = !isPoker || room.phase !== "draw";
     $("game-hit").disabled = room.turn !== me;
@@ -275,7 +278,9 @@
   }
 
   async function action(actionName, extra = {}) {
-    if (!activeCode) return;
+    if (!activeCode || actionInFlight) return;
+    actionInFlight = true;
+    ["game-start","game-rematch","game-hit","game-stand","game-poker-draw"].forEach(id=>{const button=$(id);if(button)button.disabled=true;});
     try {
       const data = await api("/api/games/rooms/" + encodeURIComponent(activeCode) + "/action", {
         method: "POST",
@@ -284,10 +289,13 @@
       currentRoom = data.room;
       discardSelection.clear();
       renderRoom(currentRoom);
-      say("Game updated.");
+      say(actionName==="ready"?(currentRoom.phase==="waiting"?"Ready status updated. OXIDE deals as soon as everyone is ready.":"Everyone is ready — OXIDE dealt the cards."):"Game updated.");
     } catch (error) {
       say(error.message);
       await loadRoom();
+    } finally {
+      actionInFlight = false;
+      if(currentRoom)renderRoom(currentRoom);
     }
   }
 
@@ -434,7 +442,7 @@
   $("game-room-code").addEventListener("keydown", event => {
     if (event.key === "Enter") joinRoom($("game-room-code").value);
   });
-  $("game-start").addEventListener("click", () => action("start"));
+  $("game-start").addEventListener("click", () => action("ready"));
   $("game-hit").addEventListener("click", () => action("hit"));
   $("game-stand").addEventListener("click", () => action("stand"));
   $("game-poker-draw").addEventListener("click", () => action("draw", { discard: [...discardSelection].sort((a,b) => a-b) }));
