@@ -1076,7 +1076,7 @@ const emblemCanvas=$("emblem-canvas"),emblemCtx=emblemCanvas?.getContext("2d");
 function openMusicStudio(){ $("music-studio-overlay").classList.add("open");$("music-studio-overlay").setAttribute("aria-hidden","false");loadMusicAlbums(); }
 function closeMusicStudio(){ $("music-studio-overlay").classList.remove("open");$("music-studio-overlay").setAttribute("aria-hidden","true"); }
 $("open-music-studio").addEventListener("click",openMusicStudio);
-$("open-appearance-designer").addEventListener("click",openAppearanceDesigner);
+$("open-appearance-designer").addEventListener("click",openMusicStudio);
 $("close-music-studio").addEventListener("click",closeMusicStudio);
 $("music-studio-overlay").addEventListener("click",e=>{if(e.target===$("music-studio-overlay"))closeMusicStudio();});
 document.querySelectorAll("[data-music-tab]").forEach(button=>button.addEventListener("click",()=>{
