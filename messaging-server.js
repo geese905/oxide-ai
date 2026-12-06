@@ -107,6 +107,8 @@ async function initialize() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE oxide_community_games
+      ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
     CREATE INDEX IF NOT EXISTS oxide_community_games_updated_idx ON oxide_community_games(updated_at DESC);
   `);
   await pool.query(`
