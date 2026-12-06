@@ -541,7 +541,7 @@ body.phone-mode .network-indicators{gap:7px}
     <section class="music-studio-page active" id="music-tab-albums">
       <div class="music-studio-columns">
         <div class="game-lobby"><div class="music-studio-heading"><strong>Your albums</strong><button class="secondary" id="new-music-album" type="button">＋ Create album</button></div><div id="music-album-list" class="game-room-list"></div></div>
-        <div class="game-lobby"><strong id="music-album-title">Select an album</strong><p id="music-album-description" style="color:var(--muted)">Choose an album to manage its songs.</p><div id="music-album-songs" class="game-room-list"></div><button class="secondary" id="save-album-songs" type="button">Save song selection</button></div>
+        <div class="game-lobby"><strong id="music-album-title">Select an album</strong><p id="music-album-description" style="color:var(--muted)">Choose an album to manage its songs.</p><div id="music-album-songs" class="game-room-list"></div><div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="edit-album-cover" type="button">Edit cover</button><button class="secondary" id="save-album-songs" type="button">Save song selection</button></div></div>
       </div>
     </section>
     <section class="music-studio-page" id="music-tab-flow">
@@ -1072,12 +1072,13 @@ function selectMusicAlbum(id){
   const span=document.createElement("span");span.textContent=track.filename;label.append(cb,span);root.append(label);
  });
 }
+$("edit-album-cover").addEventListener("click",()=>{const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;$("emblem-album-name").value=a.name;emblemLayers=[];emblemSelected=-1;emblemBackground="#101820";$("emblem-background").value=emblemBackground;renderEmblem();$("emblem-note").textContent="Edit this album's cover, then save to replace it.";document.querySelector('[data-music-tab="emblem"]').click();});
 $("save-album-songs").addEventListener("click",async()=>{
  const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;
  const ids=[...$("music-album-songs").querySelectorAll("input:checked")].map(x=>Number(x.value));
  try{const r=await fetch("/api/account/music/albums/"+a.id,{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:a.name,track_ids:ids,cover_data:a.cover_data||""})});const d=await r.json();if(!r.ok)throw new Error(d.error);Object.assign(a,d.album);renderMusicAlbums();$("music-album-description").textContent="Saved "+ids.length+" songs in this album.";}catch(e){$("music-album-description").textContent=e.message;}
 });
-$("new-music-album").addEventListener("click",()=>{emblemLayers=[];emblemSelected=-1;$("emblem-album-name").value="";$("emblem-note").textContent="Design a cover, then save your new album.";renderEmblem();document.querySelector('[data-music-tab="emblem"]').click();});
+$("new-music-album").addEventListener("click",()=>{activeMusicAlbumId=null;emblemLayers=[];emblemSelected=-1;$("emblem-album-name").value="";$("emblem-note").textContent="Design a cover, then save your new album.";renderEmblem();document.querySelector('[data-music-tab="emblem"]').click();});
 function renderStudioCoverflow(){
  const root=$("studio-coverflow");if(!root)return;root.replaceChildren();$("studio-coverflow-position").textContent=musicAlbums.length?(studioFlowIndex+1)+" / "+musicAlbums.length:"0 / 0";
  if(!musicAlbums.length){root.textContent="Create an album to start your Cover Flow.";return;}
