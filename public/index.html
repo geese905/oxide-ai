@@ -731,7 +731,7 @@ async function updateCloudStatus(){
   if(!wrap||!label)return;
   const icon=wrap.querySelector("svg");
   try{
-    const response=await fetch("/api/status",{method:"GET",cache:"no-store",credentials:"same-origin"});
+    const response=await fetch("/health",{method:"GET",cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)});
     if(!response.ok)throw new Error("OXIDE cloud is unreachable");
     label.textContent="ONLINE";
     wrap.style.color="#22c55e";
