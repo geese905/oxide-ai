@@ -362,6 +362,7 @@
         play.textContent = "Play";
         play.addEventListener("click", () => openCodePreview(game.html, "OXIDE · COMMUNITY GAME · " + game.title + " · by @" + game.creator));
         actions.append(play);
+        const share=document.createElement("button");share.type="button";share.className="secondary";share.textContent="Share";share.addEventListener("click",()=>{if(window.OXIDE_SHARE_GAME)window.OXIDE_SHARE_GAME(game);else say("Sign in to Messages to share this game.");});actions.append(share);
         if (game.mine) {
           const edit = document.createElement("button");
           edit.type = "button";
@@ -451,6 +452,13 @@
   $("community-publish").addEventListener("click", publishGame);
   $("community-refresh").addEventListener("click", refreshCommunity);
 
+  let sharedGameOpened=false;
+  async function openSharedGameFromLink(){
+    const id=new URLSearchParams(location.search).get("communityGame");if(!id||sharedGameOpened)return;
+    sharedGameOpened=true;
+    try{const data=await api("/api/community/games/"+encodeURIComponent(id));openCodePreview(data.game.html,"OXIDE · SHARED GAME · "+data.game.title+" · by @"+data.game.creator);say("Opened shared game: "+data.game.title);}
+    catch(error){say("Could not open shared game: "+error.message);}
+  }
   function onGamesOpened() {
     if (!$("games-view").classList.contains("active")) {
       clearInterval(roomTimer);
@@ -459,6 +467,7 @@
     }
     refreshRooms();
     refreshCommunity();
+    openSharedGameFromLink();
     if (activeCode) {
       loadRoom();
       if (!roomTimer) roomTimer = setInterval(loadRoom, 3000);
