@@ -287,7 +287,43 @@ body.phone-mode .network-indicators{gap:7px}
 .paint-palette button:focus{outline:2px solid var(--acid);outline-offset:1px}
 .paint-save-actions{display:grid;gap:7px}
 @media(max-width:900px){.paint-editor{grid-template-columns:1fr}.paint-properties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.paint-properties>#emblem-layer-list,.paint-properties>#emblem-note{grid-column:1/-1}.paint-properties>.paint-palette{grid-column:1/-1}}
-@media(max-width:560px){.paint-properties{display:flex}.paint-status{font-size:10px}.paint-toolbar button{flex:1 0 auto}}@media(max-width:700px){.music-studio-columns,.emblem-editor{grid-template-columns:1fr}.music-studio-body{padding:10px}#music-studio-overlay .preview-topbar{height:50px;flex-basis:50px;padding:6px 10px}}</style>
+@media(max-width:560px){.paint-properties{display:flex}.paint-status{font-size:10px}.paint-toolbar button{flex:1 0 auto}}@media(max-width:700px){.music-studio-columns,.emblem-editor{grid-template-columns:1fr}.music-studio-body{padding:10px}#music-studio-overlay .preview-topbar{height:50px;flex-basis:50px;padding:6px 10px}}
+/* Popout sizing: keep every overlay inside the viewport and scroll its content instead of clipping it. */
+.backdrop.open,.secret-backdrop.open{box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;align-items:start;justify-items:center;padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.backdrop.open .modal,.secret-backdrop.open .secret-panel{width:min(100%,var(--popout-width,900px));max-width:100%;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.backdrop.open .modal{--popout-width:560px}
+.secret-backdrop.open .secret-panel{--popout-width:1100px}
+.secret-panel:has(#messaging-view.active){width:100%;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));max-height:none;overflow:hidden}
+.secret-panel:has(.secret-view.active){min-width:0}
+.secret-view.active{width:100%;max-width:100%;overflow:auto;overflow-wrap:anywhere}
+.secret-view.active img,.secret-view.active video,.secret-view.active iframe,.secret-view.active canvas{max-width:100%}
+#music-studio-overlay{width:100%;height:100%;height:100dvh;max-height:100dvh;min-width:0;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
+#music-studio-overlay .music-studio-body{width:100%;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+#music-studio-overlay .music-studio-page.active{width:100%;min-width:0;max-width:100%}
+#music-studio-overlay .music-studio-columns>* ,#music-studio-overlay .emblem-editor>*{min-width:0}
+#music-studio-overlay .paint-canvas-frame{max-width:100%;min-width:0}
+#music-studio-overlay .paint-canvas-frame .emblem-canvas-wrap{width:min(100%,min(760px,68dvh));max-width:100%}
+#music-studio-overlay .emblem-canvas-wrap{max-width:100%}
+#msg-call-overlay{box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#msg-call-dialog{width:min(1100px,100%);max-width:100%;max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0}
+#msg-call-videos{min-height:0;overflow:auto}
+#code-preview-overlay{width:100%;height:100dvh;max-width:100vw;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
+#code-preview-overlay iframe{min-width:0;min-height:0}
+#game-active-room.is-fullscreen{box-sizing:border-box;max-width:100vw;max-height:100dvh;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#game-active-room.is-fullscreen .game-table{min-width:0;min-height:0;flex:1 0 auto}
+#game-active-room.is-fullscreen .game-table-felt{min-width:0;min-height:clamp(280px,58dvh,700px);height:auto;max-width:100%}
+@media(max-width:700px){
+ .backdrop.open,.secret-backdrop.open{padding:8px}
+ .backdrop.open .modal,.secret-backdrop.open .secret-panel{max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px}
+ .secret-panel:has(#messaging-view.active){width:100%;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:10px}
+ #music-studio-overlay .music-studio-body{padding:10px}
+ #music-studio-overlay .paint-canvas-frame .emblem-canvas-wrap{width:min(100%,52dvh)}
+ #msg-call-dialog{height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:100%;border-radius:10px}
+ #game-active-room.is-fullscreen{padding: max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+ #game-active-room.is-fullscreen .game-table-felt{min-height:clamp(260px,42dvh,480px);height:auto}
+}
+
+</style>
 </head>
 <body>
 <aside class="sidebar" id="sidebar">
