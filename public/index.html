@@ -145,7 +145,7 @@ body.code-preview-open{overflow:hidden}
 .coverflow{height:260px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;perspective:900px;touch-action:pan-y}
 .coverflow-empty{color:var(--muted);font-size:12px}
 .coverflow-card{position:absolute;width:164px;height:164px;border:1px solid #ffffff35;border-radius:9px;overflow:hidden;background:linear-gradient(145deg,#263746,#0b1119);box-shadow:0 18px 32px #0009;cursor:pointer;transition:transform .28s ease,opacity .28s ease,filter .28s ease;display:flex;align-items:center;justify-content:center}
-.coverflow-card img{width:100%;height:100%;object-fit:cover}
+.coverflow-card img{width:100%;height:100%;object-fit:contain;background:linear-gradient(145deg,#17232c,#080b10)}
 .coverflow-card .coverflow-fallback{width:100%;height:100%;display:grid;place-items:center;padding:12px;text-align:center;background:radial-gradient(circle at 25% 20%,#c6ff0040,transparent 55%),linear-gradient(145deg,#183544,#080b11);color:#eaffad;font-weight:850;letter-spacing:.08em;overflow-wrap:anywhere}
 .coverflow-card.active{border:2px solid var(--acid);box-shadow:0 0 22px #c6ff0040,0 18px 32px #0009}
 .coverflow-controls{justify-content:center;margin-top:2px}
@@ -312,6 +312,7 @@ body.phone-mode .network-indicators{gap:7px}
       <div class="field"><label for="compact-mode">Layout spacing</label><select id="compact-mode"><option value="normal">Normal</option><option value="compact">Compact</option></select></div>
       <div class="field"><label for="phone-layout">Phone layout</label><select id="phone-layout"><option value="auto">Automatic</option><option value="phone">Phone mode</option></select><span class="help">Phone mode uses a compact, touch-friendly layout. Choose Automatic to use your device size.</span></div>
       <div class="section">Customize background &amp; colors</div>
+      <div class="field"><button class="secondary" id="open-appearance-designer" type="button">Open visual designer</button><span class="help">Create custom artwork and use it as your OXIDE background.</span></div>
       <div class="field"><label for="bg-color">Page background</label><input id="bg-color" type="color" value="#0c0d10"></div>
       <div class="field"><label for="panel-color">Menu / panel color</label><input id="panel-color" type="color" value="#13151a"></div>
       <div class="field"><label for="accent-color">Accent color</label><input id="accent-color" type="color" value="#087f9f"></div>
@@ -506,7 +507,7 @@ body.phone-mode .network-indicators{gap:7px}
     <section class="secret-view" id="mp3-view">
       <button class="secondary secret-back" type="button">← Secret menu</button>
       <h3>OXIDE MP3 Player</h3>
-      <p style="color:var(--muted)">Upload up to 100 songs to your private cloud library. Create albums, build custom BO2-style emblems for their covers, and browse them in Cover Flow.</p>
+      <p style="color:var(--muted)">Upload up to 100 songs to your private cloud library. Create albums, build custom artwork for their covers, and browse them in Cover Flow.</p>
       <div class="msg-inline" style="flex-wrap:wrap;margin:12px 0"><button class="secondary" id="open-music-studio" type="button">Open Music Studio</button></div>
       <div class="field"><label for="mp3-files">Choose audio files</label><input id="mp3-files" type="file" accept="audio/*,.mp3" multiple></div>
       <p style="margin:4px 0;color:var(--muted);font-size:12px">Up to 50 MB per song · 500 MB total cloud storage per account.</p>
@@ -535,7 +536,7 @@ body.phone-mode .network-indicators{gap:7px}
   <div class="music-studio-tabs">
     <button class="secondary active" data-music-tab="albums" type="button">Albums</button>
     <button class="secondary" data-music-tab="flow" type="button">Cover Flow</button>
-    <button class="secondary" data-music-tab="emblem" type="button">Emblem Studio</button>
+    <button class="secondary" data-music-tab="emblem" type="button">Cover Designer</button>
   </div>
   <div class="music-studio-body">
     <section class="music-studio-page active" id="music-tab-albums">
@@ -559,7 +560,7 @@ body.phone-mode .network-indicators{gap:7px}
           <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-add-text" type="button">＋ Text layer</button><button class="secondary" id="emblem-add-shape" type="button">＋ Shape layer</button><button class="secondary" id="emblem-brush" type="button">Draw</button></div>
           <div class="msg-inline" style="flex-wrap:wrap"><button class="secondary" id="emblem-layer-up" type="button">Layer up</button><button class="secondary" id="emblem-layer-down" type="button">Layer down</button><button class="secondary" id="emblem-layer-delete" type="button">Delete layer</button></div>
           <div id="emblem-layer-list" class="game-room-list"></div>
-          <button id="save-emblem-album" type="button">Save album + custom cover</button>
+          <div class="msg-inline" style="flex-wrap:wrap"><button id="save-emblem-album" type="button">Save album + cover</button><button class="secondary" id="apply-emblem-wallpaper" type="button">Use as OXIDE background</button></div>
           <p id="emblem-note" role="status" style="color:var(--muted);font-size:12px">Build your cover with editable text, shapes, and freehand layers.</p>
         </div>
       </div>
@@ -1007,7 +1008,7 @@ async function loadTrackCover(track,card){
     const response=await fetch("/api/account/audio/"+encodeURIComponent(id)+"/cover",{credentials:"same-origin"});
     if(!response.ok){mp3CoverUrls.set(id,null);return;}
     const url=URL.createObjectURL(await response.blob());mp3CoverUrls.set(id,url);
-    if(card.isConnected){const img=document.createElement("img");img.src=url;img.alt=track.filename+" album cover";card.replaceChildren(img);}
+    if(card.isConnected){const img=document.createElement("img");img.src=url;img.alt=track.filename+" album cover";img.style.objectFit="contain";card.replaceChildren(img);}
   }catch{mp3CoverUrls.set(id,null);}
   finally{mp3CoverLoading.delete(id);}
 }
@@ -1024,7 +1025,7 @@ function renderCoverflow(){
     card.style.zIndex=String(20-Math.abs(offset));
     card.setAttribute("aria-label","Play "+track.filename);
     const cover=coverForTrack(track);
-    if(cover){const img=document.createElement("img");img.src=cover;img.alt=track.filename+" album cover";card.append(img);}
+    if(cover){const img=document.createElement("img");img.src=cover;img.alt=track.filename+" album cover";img.style.objectFit="contain";card.append(img);}
     else{const fallback=document.createElement("div");fallback.className="coverflow-fallback";fallback.textContent=(track.filename||"OXIDE ALBUM").replace(/\.[^.]+$/,"");card.append(fallback);}
     if(Math.abs(offset)<=2)loadTrackCover(track,card);
     card.addEventListener("click",()=>playCloudTrack(index));
@@ -1041,6 +1042,7 @@ const emblemCanvas=$("emblem-canvas"),emblemCtx=emblemCanvas?.getContext("2d");
 function openMusicStudio(){ $("music-studio-overlay").classList.add("open");$("music-studio-overlay").setAttribute("aria-hidden","false");loadMusicAlbums(); }
 function closeMusicStudio(){ $("music-studio-overlay").classList.remove("open");$("music-studio-overlay").setAttribute("aria-hidden","true"); }
 $("open-music-studio").addEventListener("click",openMusicStudio);
+$("open-appearance-designer").addEventListener("click",openAppearanceDesigner);
 $("close-music-studio").addEventListener("click",closeMusicStudio);
 $("music-studio-overlay").addEventListener("click",e=>{if(e.target===$("music-studio-overlay"))closeMusicStudio();});
 document.querySelectorAll("[data-music-tab]").forEach(button=>button.addEventListener("click",()=>{
@@ -1058,7 +1060,7 @@ function renderMusicAlbums(){
  if(!musicAlbums.length){root.textContent="No albums yet. Create one to get started.";return;}
  musicAlbums.forEach(album=>{
   const b=document.createElement("button");b.type="button";b.className="game-room-card";b.style.textAlign="left";b.style.display="flex";b.style.alignItems="center";b.style.gap="10px";b.style.width="100%";
-  if(album.cover_data){const img=document.createElement("img");img.src=album.cover_data;img.style.cssText="width:52px;height:52px;object-fit:cover;border-radius:6px";b.append(img);}
+  if(album.cover_data){const img=document.createElement("img");img.src=album.cover_data;img.style.cssText="width:52px;height:52px;object-fit:contain;background:#080b10;border-radius:6px";b.append(img);}
   const label=document.createElement("span");label.textContent=album.name+" · "+(album.track_ids||[]).length+" songs";b.append(label);b.addEventListener("click",()=>selectMusicAlbum(album.id));root.append(b);
  });
 }
@@ -1082,14 +1084,14 @@ $("new-music-album").addEventListener("click",()=>{activeMusicAlbumId=null;emble
 function renderStudioCoverflow(){
  const root=$("studio-coverflow");if(!root)return;root.replaceChildren();$("studio-coverflow-position").textContent=musicAlbums.length?(studioFlowIndex+1)+" / "+musicAlbums.length:"0 / 0";
  if(!musicAlbums.length){root.textContent="Create an album to start your Cover Flow.";return;}
- musicAlbums.forEach((a,i)=>{const b=document.createElement("button");b.type="button";b.className="coverflow-card"+(i===studioFlowIndex?" active":"");const off=i-studioFlowIndex;b.style.transform="translateX("+Math.max(-2,Math.min(2,off))*104+"px) translateZ("+(-Math.abs(off)*95)+"px) rotateY("+Math.max(-2,Math.min(2,off))*-27+"deg) scale("+(i===studioFlowIndex?1:.78)+")";b.style.opacity=Math.abs(off)>2?"0":String(1-Math.abs(off)*.19);b.style.zIndex=String(20-Math.abs(off));if(a.cover_data){const img=document.createElement("img");img.src=a.cover_data;img.alt=a.name+" cover";b.append(img);}else{const t=document.createElement("div");t.className="coverflow-fallback";t.textContent=a.name;b.append(t);}b.addEventListener("click",()=>{studioFlowIndex=i;renderStudioCoverflow();selectMusicAlbum(a.id);document.querySelector('[data-music-tab="albums"]').click();});root.append(b);});
+ musicAlbums.forEach((a,i)=>{const b=document.createElement("button");b.type="button";b.className="coverflow-card"+(i===studioFlowIndex?" active":"");const off=i-studioFlowIndex;b.style.transform="translateX("+Math.max(-2,Math.min(2,off))*104+"px) translateZ("+(-Math.abs(off)*95)+"px) rotateY("+Math.max(-2,Math.min(2,off))*-27+"deg) scale("+(i===studioFlowIndex?1:.78)+")";b.style.opacity=Math.abs(off)>2?"0":String(1-Math.abs(off)*.19);b.style.zIndex=String(20-Math.abs(off));if(a.cover_data){const img=document.createElement("img");img.src=a.cover_data;img.alt=a.name+" cover";img.style.objectFit="contain";b.append(img);}else{const t=document.createElement("div");t.className="coverflow-fallback";t.textContent=a.name;b.append(t);}b.addEventListener("click",()=>{studioFlowIndex=i;renderStudioCoverflow();selectMusicAlbum(a.id);document.querySelector('[data-music-tab="albums"]').click();});root.append(b);});
 }
 $("studio-flow-prev").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex-1+musicAlbums.length)%musicAlbums.length;renderStudioCoverflow();}});
 $("studio-flow-next").addEventListener("click",()=>{if(musicAlbums.length){studioFlowIndex=(studioFlowIndex+1)%musicAlbums.length;renderStudioCoverflow();}});
 function renderEmblem(){
  if(!emblemCtx)return;const c=emblemCanvas;emblemCtx.clearRect(0,0,c.width,c.height);emblemCtx.fillStyle=emblemBackground;emblemCtx.fillRect(0,0,c.width,c.height);
  emblemCtx.strokeStyle="#ffffff18";emblemCtx.lineWidth=1;for(let n=0;n<=512;n+=32){emblemCtx.beginPath();emblemCtx.moveTo(n,0);emblemCtx.lineTo(n,512);emblemCtx.stroke();emblemCtx.beginPath();emblemCtx.moveTo(0,n);emblemCtx.lineTo(512,n);emblemCtx.stroke();}
- if(emblemBaseImage)emblemCtx.drawImage(emblemBaseImage,0,0,512,512);
+ if(emblemBaseImage){const scale=Math.min(512/emblemBaseImage.width,512/emblemBaseImage.height);const w=emblemBaseImage.width*scale,h=emblemBaseImage.height*scale;emblemCtx.drawImage(emblemBaseImage,(512-w)/2,(512-h)/2,w,h);}
  emblemLayers.forEach((layer,i)=>{emblemCtx.save();emblemCtx.translate(layer.x,layer.y);emblemCtx.rotate((layer.rotation||0)*Math.PI/180);emblemCtx.fillStyle=layer.color;emblemCtx.strokeStyle=layer.color;emblemCtx.lineWidth=layer.size/12;
   if(layer.type==="text"){emblemCtx.font="900 "+layer.size+"px Impact, sans-serif";emblemCtx.textAlign="center";emblemCtx.textBaseline="middle";emblemCtx.shadowColor=layer.color;emblemCtx.shadowBlur=8;emblemCtx.fillText(layer.text||"OXIDE",0,0,440);}
   else if(layer.type==="circle"){emblemCtx.beginPath();emblemCtx.arc(0,0,layer.size/2,0,Math.PI*2);emblemCtx.fill();}
@@ -1123,6 +1125,10 @@ function emblemPoint(e){const r=emblemCanvas.getBoundingClientRect();return{x:(e
 emblemCanvas.addEventListener("pointerdown",e=>{const p=emblemPoint(e);emblemCanvas.setPointerCapture(e.pointerId);if(emblemMode==="draw"){addEmblemLayer("draw");emblemDrawing=emblemLayers[emblemSelected];emblemDrawing.points.push(p);renderEmblem();}else{let found=-1;for(let i=emblemLayers.length-1;i>=0;i--){const l=emblemLayers[i];if(Math.abs(p.x-l.x)<l.size*.65&&Math.abs(p.y-l.y)<l.size*.65){found=i;break;}}emblemSelected=found;emblemDrawing=found>=0?{layer:emblemLayers[found],start:p,origin:{x:emblemLayers[found].x,y:emblemLayers[found].y}}:null;renderEmblem();}});
 emblemCanvas.addEventListener("pointermove",e=>{if(!emblemDrawing)return;const p=emblemPoint(e);if(emblemMode==="draw"&&emblemDrawing.points)emblemDrawing.points.push(p);else if(emblemDrawing.layer){emblemDrawing.layer.x=emblemDrawing.origin.x+p.x-emblemDrawing.start.x;emblemDrawing.layer.y=emblemDrawing.origin.y+p.y-emblemDrawing.start.y;}renderEmblem();});
 emblemCanvas.addEventListener("pointerup",()=>{emblemDrawing=null;});
+$("apply-emblem-wallpaper").addEventListener("click",()=>{
+ try{const data=emblemCanvas.toDataURL("image/jpeg",0.78);appearance.wallpaper=data;applyAppearance();persist();$("emblem-note").textContent="Custom artwork applied as your OXIDE background and saved in your appearance settings.";}
+ catch(error){$("emblem-note").textContent="Could not apply this artwork. Try a simpler design.";}
+});
 $("save-emblem-album").addEventListener("click",async()=>{
  if(!oxideAccount){$("emblem-note").textContent="Sign in to save albums to your cloud account.";return;}
  const name=$("emblem-album-name").value.trim();if(!name){$("emblem-note").textContent="Enter an album name first.";return;}
