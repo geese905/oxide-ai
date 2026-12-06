@@ -172,6 +172,15 @@
     }
   }
 
+  const rematchButton = document.createElement("button");
+  rematchButton.type = "button";
+  rematchButton.className = "primary";
+  rematchButton.id = "game-rematch";
+  rematchButton.textContent = "Play again";
+  rematchButton.hidden = true;
+  $("game-start").insertAdjacentElement("afterend", rematchButton);
+  rematchButton.addEventListener("click", () => action("rematch"));
+
   function renderRoom(room) {
     const panel = $("game-active-room");
     panel.hidden = false;
@@ -183,6 +192,9 @@
     $("game-pot").textContent = "Pot: " + (room.pot || 0) + " chips";
     $("game-phase").textContent = String(room.phase || "waiting").replace(/-/g, " ").toUpperCase();
 
+    const dealerCaption = $("game-dealer-area") || $("game-dealer")?.parentElement;
+    const caption = dealerCaption?.querySelector(".game-seat-caption");
+    if (caption) caption.textContent = isPoker ? "OXIDE AI · TABLE DEALER" : "OXIDE AI DEALER";
     const dealerCards = $("game-dealer-cards");
     dealerCards.replaceChildren();
     (room.dealer || []).forEach(card => dealerCards.append(makeCard(card)));
@@ -248,7 +260,8 @@
     const isHost = room.hostUsername === me;
     const hostCanStart = isHost && room.phase === "waiting" && room.players.length >= 2;
     $("game-start").hidden = !(isHost && room.phase === "waiting");
-    $("game-leave").hidden = isHost;
+    rematchButton.hidden = !(isHost && ["finished","showdown"].includes(room.phase));
+    $("game-leave").hidden = false;
     $("game-delete").hidden = !isHost;
     $("game-delete").disabled = !isHost;
     $("game-start").disabled = !hostCanStart;
