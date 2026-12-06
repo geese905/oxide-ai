@@ -50,6 +50,11 @@ const auth = [database, signedIn];
 async function initialize() {
   if (!pool) return;
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS oxide_username_blacklist (
+      username VARCHAR(20) PRIMARY KEY,
+      blacklisted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      reason TEXT NOT NULL DEFAULT 'Account owner requested deletion and username reservation'
+    );
     CREATE TABLE IF NOT EXISTS oxide_users (
       id BIGSERIAL PRIMARY KEY, username VARCHAR(20) NOT NULL UNIQUE,
       password_hash TEXT NOT NULL, password_salt TEXT NOT NULL,
@@ -148,6 +153,8 @@ export function attachMessaging(app) {
       const username=String(req.body?.username||"").trim().toLowerCase();
       const password=String(req.body?.password||"");
       if(!/^[a-z0-9_]{3,20}$/.test(username))return res.status(400).json({error:"Username must be 3–20 characters: letters, numbers, or underscores."});
+      const blocked=await pool.query("SELECT 1 FROM oxide_username_blacklist WHERE username=$1",[username]);
+      if(blocked.rowCount)return res.status(403).json({error:"This username is unavailable."});
       if(ADMIN_USERNAMES.has(username))return res.status(403).json({error:"That username is reserved for its existing OXIDE account. Sign in instead of creating a new account with it."});
       if(password.length<10||password.length>200)return res.status(400).json({error:"Password must be at least 10 characters."});
       const salt=crypto.randomBytes(16).toString("hex");
@@ -162,6 +169,8 @@ export function attachMessaging(app) {
   app.post("/api/messaging/login", database, async (req,res,next) => {
     try {
       const username=String(req.body?.username||"").trim().toLowerCase(), password=String(req.body?.password||"");
+      const blocked=await pool.query("SELECT 1 FROM oxide_username_blacklist WHERE username=$1",[username]);
+      if(blocked.rowCount)return res.status(403).json({error:"This username is unavailable."});
       const found=await pool.query("SELECT id,username,password_hash,password_salt FROM oxide_users WHERE username=$1",[username]);
       if(!found.rowCount)return res.status(401).json({error:"Incorrect username or password."});
       const user=found.rows[0], derived=await scrypt(password,user.password_salt,64), expected=Buffer.from(user.password_hash,"hex");
@@ -175,6 +184,45 @@ export function attachMessaging(app) {
   app.post("/api/messaging/logout", database, async (req,res,next) => {
     try {const token=cookie(req,"oxide_session");if(token)await pool.query("DELETE FROM oxide_sessions WHERE token_hash=$1",[hashToken(token)]);clearCookie(req,res);res.json({ok:true});}
     catch(error){next(error);}
+  });
+  app.post("/api/account/delete", ...auth, async(req,res,next)=>{
+    let client;
+    try{
+      const password=String(req.body?.password||"");
+      const verified=await pool.query("SELECT password_hash,password_salt FROM oxide_users WHERE id=$1",[req.oxideUser.id]);
+      if(!verified.rowCount)return res.status(404).json({error:"Account not found."});
+      const derived=await scrypt(password,verified.rows[0].password_salt,64);
+      const expected=Buffer.from(verified.rows[0].password_hash,"hex");
+      if(!password||expected.length!==derived.length||!crypto.timingSafeEqual(expected,derived))
+        return res.status(401).json({error:"Enter your current password to confirm account deletion."});
+      client=await pool.connect();
+      await client.query("BEGIN");
+      const username=req.oxideUser.username.toLowerCase(), userId=req.oxideUser.id;
+      await client.query(
+        "INSERT INTO oxide_username_blacklist(username,reason) VALUES($1,'Account owner requested permanent deletion') ON CONFLICT(username) DO NOTHING",
+        [username]
+      );
+      // Preserve shared conversations and rooms by transferring ownership where possible.
+      await client.query(`
+        UPDATE oxide_conversations c
+        SET created_by=(SELECT m.user_id FROM oxide_members m WHERE m.conversation_id=c.id AND m.user_id<>$1 ORDER BY m.joined_at LIMIT 1)
+        WHERE c.created_by=$1 AND EXISTS(SELECT 1 FROM oxide_members m WHERE m.conversation_id=c.id AND m.user_id<>$1)
+      `,[userId]);
+      await client.query("DELETE FROM oxide_conversations WHERE created_by=$1",[userId]);
+      await client.query(`
+        UPDATE oxide_game_rooms r
+        SET owner_id=(SELECT p.user_id FROM oxide_game_players p WHERE p.room_id=r.id AND p.user_id<>$1 ORDER BY p.joined_at LIMIT 1)
+        WHERE r.owner_id=$1 AND EXISTS(SELECT 1 FROM oxide_game_players p WHERE p.room_id=r.id AND p.user_id<>$1)
+      `,[userId]);
+      await client.query("DELETE FROM oxide_game_rooms WHERE owner_id=$1",[userId]);
+      await client.query("DELETE FROM oxide_users WHERE id=$1",[userId]);
+      await client.query("COMMIT");
+      clearCookie(req,res);
+      res.json({ok:true,deleted:true,username,blacklisted:true});
+    }catch(error){
+      if(client)await client.query("ROLLBACK").catch(()=>{});
+      next(error);
+    }finally{if(client)client.release();}
   });
   app.get("/api/messaging/me", ...auth, (req,res)=>res.json({user:publicUser(req.oxideUser)}));
   // Community Game Lab: every write is scoped to the signed-in creator.
