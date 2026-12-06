@@ -278,7 +278,7 @@ body.phone-mode .network-indicators{gap:7px}
       <div class="field"><label for="model">Groq model ID</label><input id="model" value="openai/gpt-oss-120b" autocomplete="off"></div>
       <div class="field"><label for="instructions">System instructions</label><textarea id="instructions" rows="3">You are Oxide, a clear, fast, and helpful AI assistant.</textarea></div>
       <div class="section">Customize your menu</div>
-      <div class="field"><label for="secret-code">Secret menu access code</label><div style="display:flex;gap:8px"><input id="secret-code" type="password" inputmode="numeric" maxlength="7" placeholder="7-digit code" autocomplete="off"><button class="secondary" id="unlock-secret" type="button">Unlock</button></div><span class="help">Enter your code to open the extra OXIDE tools.</span></div>
+      <div class="field"><label for="secret-code">Secret menu access code</label><div style="display:flex;gap:8px"><input id="secret-code" type="password" maxlength="32" placeholder="Secret code" autocomplete="off"><button class="secondary" id="unlock-secret" type="button">Unlock</button></div><span class="help">Enter your code to open the extra OXIDE tools.</span></div>
 
       <div class="field"><label for="app-name">Website / menu name</label><input id="app-name" maxlength="24" value="OXIDE"></div>
       <div class="field"><label for="menu-side">Menu position</label><select id="menu-side"><option value="left">Left side</option><option value="right">Right side</option></select></div>
@@ -836,7 +836,7 @@ function openSecretPanel(){
   $("secret-backdrop").classList.add("open");
 }
 function closeSecretPanel(){$("secret-backdrop").classList.remove("open");}
-const SECRET_UNLOCK_KEY="oxide_secret_unlocked_v1";
+const SECRET_UNLOCK_KEY="oxide_secret_unlocked_v2";
 function secretRequiresCodeEveryTime(){
   return String(oxideAccount?.username||"").toLowerCase()==="alanthetree";
 }
@@ -845,14 +845,14 @@ function secretIsUnlocked(){
 }
 function refreshSecretUnlockControl(){
   const unlocked=secretIsUnlocked();
-  $("secret-code").placeholder=unlocked?"Unlocked on this device — click Open":"7-digit code";
+  $("secret-code").placeholder=unlocked?"Unlocked on this device — click Open":"Secret code";
   $("unlock-secret").textContent=unlocked?"Open Extras":"Unlock";
 }
 refreshSecretUnlockControl();
 $("unlock-secret").addEventListener("click",()=>{
   const code=$("secret-code").value.trim();
   const mustReenter=secretRequiresCodeEveryTime();
-  if((!mustReenter&&secretIsUnlocked())||code==="6769420"){
+  if((!mustReenter&&secretIsUnlocked())||code==="bigmoe"){
     if(!mustReenter)localStorage.setItem(SECRET_UNLOCK_KEY,"yes");
     openSecretPanel();$("secret-code").value="";
     refreshSecretUnlockControl();
