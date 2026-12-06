@@ -530,7 +530,7 @@ export function attachMessaging(app) {
       if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(messageId)||messageId<1)return res.status(400).json({error:"Invalid message."});
       const membership=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[id,req.oxideUser.id]);
       if(!membership.rowCount)return res.status(404).json({error:"Conversation not found."});
-      const removed=await pool.query("DELETE FROM oxide_messages WHERE id=$1 AND conversation_id=$2 AND (sender_id=$3 OR $4=TRUE) RETURNING id",[messageId,id,req.oxideUser.id,userRole(req.oxideUser.username)!=="member"]);
+      const removed=await pool.query("DELETE FROM oxide_messages WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 RETURNING id",[messageId,id,req.oxideUser.id]);
       if(!removed.rowCount)return res.status(404).json({error:"Message not found or you do not have permission to delete it."});
       res.json({ok:true});
     }catch(error){next(error);}
