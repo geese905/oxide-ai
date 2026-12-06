@@ -20,9 +20,7 @@
   function renderMessageText(container,value){
     const pieces=String(value||"").split(" ");
     pieces.forEach((piece,index)=>{
-      if(/^https:\/\/meet\.jit\.si\/[A-Za-z0-9_-]+/.test(piece)){
-        const join=document.createElement("button");join.type="button";join.className="secondary msg-call-join";join.textContent="Join OXIDE call";join.addEventListener("click",()=>window.OXIDE_OPEN_CALL(piece,/startWithVideoMuted=true/.test(piece)?"voice":"video"));container.append(join);
-      }else if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
+      if(piece.startsWith("https://")||piece.startsWith("http://")){const link=document.createElement("a");link.href=piece;link.textContent=piece;link.target="_blank";link.rel="noopener noreferrer";link.style.color="var(--acid)";container.append(link);}
       else container.append(document.createTextNode(piece));
       if(index<pieces.length-1)container.append(document.createTextNode(" "));
     });
@@ -286,33 +284,84 @@
     try{const url=location.origin+"/?communityGame="+encodeURIComponent(game.id);await shareInChat("🎮 I shared a game with you: "+game.title+" | Open OXIDE → Multiplayer Arcade → Community Game Engine. Game #"+game.id+" | "+url);}
     catch(error){say(error.message);}
   };
-  window.OXIDE_OPEN_CALL = (url,mode="video") => {
-    const frame=$("msg-call-frame"),panel=$("msg-call-overlay");
-    if(!frame||!panel)return say("Call window is unavailable. Refresh OXIDE and try again.");
-    const safe=String(url||"");
-    if(!/^https:\/\/meet\.jit\.si\/[A-Za-z0-9_-]+/.test(safe))return say("This call link is not valid.");
-    frame.src=safe;
-    panel.classList.add("open");panel.setAttribute("aria-hidden","false");
-    $("msg-call-title").textContent=mode==="voice"?"Voice call":"Video call";
-  };
-  function closeEmbeddedCall(){
-    const panel=$("msg-call-overlay"),frame=$("msg-call-frame");
-    if(frame)frame.src="about:blank";
-    if(panel){panel.classList.remove("open");panel.setAttribute("aria-hidden","true");}
+  let callPc=null,callStream=null,callPoll=null,callCursor=0,activeCall=null,callInitiator=false;
+  const callApi=(type,payload={})=>api("/api/messaging/conversations/"+encodeURIComponent(activeCall.chatId)+"/calls/"+encodeURIComponent(activeCall.id)+"/signals",{method:"POST",body:body({type,payload})});
+  async function sendIce(candidate){try{await callApi("ice",candidate.toJSON?candidate.toJSON():candidate);}catch(error){say("Call connection issue: "+error.message);}}
+  async function startMedia(mode){
+    const media=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==="video"});
+    callStream=media;
+    $("msg-call-local").srcObject=media;
+    $("msg-call-local").muted=true;
+    return media;
   }
-  $("msg-call-close").addEventListener("click",closeEmbeddedCall);
-  $("msg-call-overlay").addEventListener("click",event=>{if(event.target===$("msg-call-overlay"))closeEmbeddedCall();});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape")closeEmbeddedCall();});
-  window.OXIDE_START_CALL = async mode => {
-    if(!activeChatId||!currentUser)return say("Open a chat before starting a call.");
-    const room="oxide-"+activeChatId+"-"+Math.random().toString(36).slice(2,10)+"-"+Date.now().toString(36);
-    const url="https://meet.jit.si/"+room+(mode==="voice"?"#config.startWithVideoMuted=true":"");
+  async function createPeer(mode){
+    callPc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
+    callPc.onicecandidate=e=>{if(e.candidate)sendIce(e.candidate);};
+    callPc.ontrack=e=>{$("msg-call-remote").srcObject=e.streams[0];};
+    callPc.onconnectionstatechange=()=>{const state=callPc?.connectionState;if(state==="failed")say("Connection failed. Your network may require a TURN relay.");else if(state==="connected")say("Call connected.");else if(state==="disconnected")say("Reconnecting…");};
+    const stream=await startMedia(mode);
+    stream.getTracks().forEach(track=>callPc.addTrack(track,stream));
+  }
+  function showCall(mode){
+    $("msg-call-overlay").classList.add("open");$("msg-call-overlay").setAttribute("aria-hidden","false");
+    $("msg-call-title").textContent=mode==="voice"?"OXIDE voice call":"OXIDE video call";
+    $("msg-call-local").style.display=mode==="video"?"block":"none";
+    $("msg-call-remote").style.display=mode==="video"?"block":"none";
+  }
+  async function pollCallSignals(){
+    if(!activeCall)return;
     try{
-      await api("/api/messaging/conversations/"+encodeURIComponent(activeChatId)+"/messages",{method:"POST",body:body({body:(mode==="voice"?"Voice call invitation: ":"Video call invitation: ")+url})});
-      await loadMessages(activeChatId,true);await refreshChats();
-      window.OXIDE_OPEN_CALL(url,mode);
-      say("Call opened inside OXIDE. Your chat members can join from the invitation.");
-    }catch(error){say(error.message);}
+      const data=await api("/api/messaging/conversations/"+encodeURIComponent(activeCall.chatId)+"/calls/"+encodeURIComponent(activeCall.id)+"/signals?after="+callCursor);
+      for(const signal of data.signals){
+        callCursor=Math.max(callCursor,Number(signal.id));
+        if(signal.signal_type==="invite"){
+          if(activeCall.incomingHandled)continue;
+          activeCall.incomingHandled=true;
+          const accept=confirm("Incoming "+(signal.payload.mode==="voice"?"voice":"video")+" call from @"+signal.payload.username+". Join?");
+          if(!accept){await callApi("reject");await endCall(false);return;}
+          await createPeer(signal.payload.mode||"video");
+          showCall(signal.payload.mode||"video");
+        }else if(signal.signal_type==="offer"&&callPc){
+          await callPc.setRemoteDescription(signal.payload);
+          const answer=await callPc.createAnswer();await callPc.setLocalDescription(answer);await callApi("answer",callPc.localDescription);
+        }else if(signal.signal_type==="answer"&&callPc&&!callPc.currentRemoteDescription){
+          await callPc.setRemoteDescription(signal.payload);
+        }else if(signal.signal_type==="ice"&&callPc&&signal.payload){
+          try{await callPc.addIceCandidate(signal.payload);}catch{}
+        }else if(signal.signal_type==="end"||signal.signal_type==="reject"){
+          say(signal.signal_type==="reject"?"Call declined.":"The other person ended the call.");await endCall(false);return;
+        }
+      }
+    }catch(error){say("Call signaling error: "+error.message);}
+  }
+  async function beginCallPolling(){clearInterval(callPoll);callPoll=setInterval(pollCallSignals,900);await pollCallSignals();}
+  async function endCall(notify=true){
+    clearInterval(callPoll);callPoll=null;
+    if(notify&&activeCall){try{await callApi("end");}catch{}}
+    if(callPc){callPc.ontrack=null;callPc.close();callPc=null;}
+    if(callStream){callStream.getTracks().forEach(track=>track.stop());callStream=null;}
+    $("msg-call-local").srcObject=null;$("msg-call-remote").srcObject=null;
+    $("msg-call-overlay").classList.remove("open");$("msg-call-overlay").setAttribute("aria-hidden","true");
+    activeCall=null;callCursor=0;
+  }
+  $("msg-call-close").addEventListener("click",()=>endCall(true));
+  $("msg-call-mute").addEventListener("click",()=>{
+    if(!callStream)return;const track=callStream.getAudioTracks()[0];if(track){track.enabled=!track.enabled;$("msg-call-mute").textContent=track.enabled?"Mute mic":"Unmute mic";}
+  });
+  $("msg-call-camera").addEventListener("click",()=>{
+    if(!callStream)return;const track=callStream.getVideoTracks()[0];if(track){track.enabled=!track.enabled;$("msg-call-camera").textContent=track.enabled?"Camera off":"Camera on";}
+  });
+  window.OXIDE_START_CALL=async mode=>{
+    if(!activeChatId||!currentUser)return say("Open a chat before starting a call.");
+    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return say("This browser does not support in-app calling.");
+    try{
+      activeCall={id:"call_"+crypto.randomUUID().replaceAll("-",""),chatId:activeChatId,mode};
+      callInitiator=true;callCursor=0;
+      await callApi("invite",{mode,username:currentUser.username});
+      await createPeer(mode);showCall(mode);
+      const offer=await callPc.createOffer();await callPc.setLocalDescription(offer);await callApi("offer",callPc.localDescription);
+      await beginCallPolling();say("Calling… waiting for the other person to join.");
+    }catch(error){await endCall(false);say("Could not start call: "+error.message);}
   };
   $("msg-image-file").addEventListener("change",()=>{$("msg-image-name").textContent=$("msg-image-file").files[0]?.name||"";});
   $("msg-call-voice").addEventListener("click",()=>window.OXIDE_START_CALL("voice"));
