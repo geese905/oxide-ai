@@ -45,6 +45,7 @@
     $("msg-room-title").textContent = "Choose a chat";
     $("msg-body").disabled = true;
     $("msg-send").disabled = true;
+    $("msg-call-voice").disabled=true;$("msg-call-video").disabled=true;
   }
   async function authenticate(mode) {
     say("");
@@ -95,6 +96,7 @@
     if(addMembers){addMembers.dataset.chatId=chat.id;$("msg-add-group-controls").hidden=chat.kind!=="group";}
     $("msg-body").disabled = false;
     $("msg-send").disabled = false;
+    $("msg-call-voice").disabled=false;$("msg-call-video").disabled=false;
     await refreshChats();
     await loadMessages(chat.id);
   }
@@ -276,13 +278,15 @@
   };
   window.OXIDE_START_CALL = async mode => {
     if(!activeChatId||!currentUser)return say("Open a chat before starting a call.");
+    const room="oxide-"+activeChatId+"-"+Math.random().toString(36).slice(2,10)+"-"+Date.now().toString(36);
+    const url="https://meet.jit.si/"+room+(mode==="voice"?"#config.startWithVideoMuted=true":"");
+    const callWindow=window.open("about:blank","_blank");
+    if(!callWindow)return say("Allow pop-ups for OXIDE to open the call.");
     try{
-      const room="oxide-"+activeChatId+"-"+Math.random().toString(36).slice(2,10)+"-"+Date.now().toString(36);
-      const url="https://meet.jit.si/"+room+(mode==="voice"?"#config.startWithVideoMuted=true":"");
-      await api("/api/messaging/conversations/"+encodeURIComponent(activeChatId)+"/messages",{method:"POST",body:body({body:(mode==="voice"?"🎙️ Voice call invitation: ":"📹 Video call invitation: ")+url})});
-      await loadMessages(activeChatId,true);await refreshChats();window.open(url,"_blank","noopener,noreferrer");
+      await api("/api/messaging/conversations/"+encodeURIComponent(activeChatId)+"/messages",{method:"POST",body:body({body:(mode==="voice"?"Voice call invitation: ":"Video call invitation: ")+url})});
+      await loadMessages(activeChatId,true);await refreshChats();callWindow.location.href=url;
       say("Call link sent. Your chat members can open it to join.");
-    }catch(error){say(error.message);}
+    }catch(error){callWindow.close();say(error.message);}
   };
   $("msg-image-file").addEventListener("change",()=>{$("msg-image-name").textContent=$("msg-image-file").files[0]?.name||"";});
   $("msg-call-voice").addEventListener("click",()=>window.OXIDE_START_CALL("voice"));
