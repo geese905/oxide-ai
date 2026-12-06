@@ -553,8 +553,9 @@ export function attachMessaging(app) {
       const type=String(req.body?.type||"");
       const allowed=["invite","offer","answer","ice","end","reject"];
       if(!Number.isSafeInteger(conversationId)||conversationId<1||!/^[a-zA-Z0-9_-]{8,80}$/.test(callId)||!allowed.includes(type))return res.status(400).json({error:"Invalid call signal."});
-      const member=await pool.query("SELECT 1 FROM oxide_members WHERE conversation_id=$1 AND user_id=$2",[conversationId,req.oxideUser.id]);
+      const member=await pool.query("SELECT c.kind,(SELECT COUNT(*) FROM oxide_members m WHERE m.conversation_id=c.id)::int AS member_count FROM oxide_conversations c JOIN oxide_members mine ON mine.conversation_id=c.id AND mine.user_id=$2 WHERE c.id=$1",[conversationId,req.oxideUser.id]);
       if(!member.rowCount)return res.status(404).json({error:"Conversation not found."});
+      if(member.rows[0].kind!=="dm"||member.rows[0].member_count!==2)return res.status(400).json({error:"In-app calls currently support one-to-one chats. Group calling is not enabled yet."});
       const payload=req.body?.payload&&typeof req.body.payload==="object"?req.body.payload:{};
       if(JSON.stringify(payload).length>20000)return res.status(413).json({error:"Call signal is too large."});
       const inserted=await pool.query("INSERT INTO oxide_call_signals(conversation_id,call_id,sender_id,signal_type,payload) VALUES($1,$2,$3,$4,$5::jsonb) RETURNING id",[conversationId,callId,req.oxideUser.id,type,JSON.stringify(payload)]);
