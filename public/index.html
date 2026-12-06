@@ -27,7 +27,7 @@ button,textarea,input,select{font:inherit}button{cursor:pointer}
 .backdrop{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:18px;z-index:10}.backdrop.open{display:grid}.modal{width:min(480px,100%);background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:22px}.modal h2{margin:0 0 5px;font-size:19px}.modal p{margin:0 0 18px;color:var(--muted);font-size:13px}.field{margin:13px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;padding:10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.notice{max-width:820px;margin:0 auto;color:#fca5a5;font-size:13px}
 
 /* OXIDE appearance customization */
-body{background-color:var(--bg);background-image:var(--wallpaper,none);background-size:cover;background-position:center;background-attachment:fixed}
+body{background-color:var(--bg);background-image:var(--wallpaper,none);background-size:contain;background-repeat:no-repeat;background-position:center;background-attachment:fixed}
 .sidebar,.modal{backdrop-filter:blur(14px)}
 body.menu-right .sidebar{order:2;border-right:0;border-left:1px solid var(--line)}
 body.menu-right .main{order:1}
