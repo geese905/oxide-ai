@@ -193,7 +193,13 @@ export function attachMultiplayer(app) {
       const state=room.state||{}, action=String(req.body?.action||"");
       const player=state.players.find(p=>p.username===req.gameUser.username);
       if(!player)return res.status(403).json({error:"You are not in this game."});
-      if(action==="start"){
+      if(action==="rematch"){
+        if(String(room.owner_id)!==String(req.gameUser.id))return res.status(403).json({error:"Only the host can start a rematch."});
+        if(!["finished","showdown"].includes(state.phase))return res.status(409).json({error:"Finish the current hand before starting a rematch."});
+        if(state.players.length<2)return res.status(409).json({error:"At least two players must remain for another hand."});
+        state.players.forEach(p=>{p.hand=[];p.status="ready";});
+        state.dealer=[];state.deck=[];state.pot=0;state.turn=null;state.winner=null;state.phase="waiting";
+      }else if(action==="start"){
         if(String(room.owner_id)!==String(req.gameUser.id))return res.status(403).json({error:"Only the room host can start the game."});
         if(state.phase!=="waiting"||state.players.length<2)return res.status(409).json({error:"At least two players are needed to start."});
         const ante=10;
@@ -272,13 +278,20 @@ export function attachMultiplayer(app) {
       if(!joined.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"You are not in this room."});}
       const state=room.state||{};
       const isHost=String(room.owner_id)===String(req.gameUser.id);
-      if(!isHost&&!["waiting","finished","showdown"].includes(state.phase)){
-        await client.query("ROLLBACK");
-        return res.status(409).json({error:"You cannot leave while a hand is in progress. Finish the hand first."});
-      }
-      await client.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
+      const leaving= (state.players||[]).find(p=>p.username===req.gameUser.username);
       state.players=(state.players||[]).filter(p=>p.username!==req.gameUser.username);
-      if(isHost){
+      await client.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
+      if(state.turn===req.gameUser.username){
+        const nextStatus=room.game_type==="blackjack"?"playing":"draw";
+        const next=state.players.find(p=>p.status===nextStatus);
+        state.turn=next?.username||null;
+      }
+      if(isHost && state.players.length){
+        const nextOwner=await client.query("SELECT user_id FROM oxide_game_players WHERE room_id=$1 ORDER BY joined_at ASC LIMIT 1",[room.id]);
+        if(nextOwner.rowCount){
+          await client.query("UPDATE oxide_game_rooms SET owner_id=$1,state=$2::jsonb,status='active',updated_at=NOW() WHERE id=$3",[nextOwner.rows[0].user_id,JSON.stringify(state),room.id]);
+        }
+      }else if(!state.players.length){
         await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,status='closed',updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
       }else{
         await client.query("UPDATE oxide_game_rooms SET state=$1::jsonb,updated_at=NOW() WHERE id=$2",[JSON.stringify(state),room.id]);
