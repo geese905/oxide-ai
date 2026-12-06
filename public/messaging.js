@@ -33,7 +33,7 @@
     say("You're signed in. Start a DM or create a group.");
     refreshChats();
     refreshFriends();
-    clearInterval(refreshTimer);
+    clearInterval(refreshTimer);clearInterval(incomingPoll);incomingPoll=null;
     refreshTimer = setInterval(() => {
       if ($("messaging-view").classList.contains("active")) {
         refreshChats();
@@ -106,6 +106,7 @@
     $("msg-send").disabled = false;
     $("msg-call-voice").disabled=false;$("msg-call-video").disabled=false;
     await refreshChats();
+    incomingCursor=0;startIncomingCallChecks();
     await loadMessages(chat.id);
   }
   async function loadMessages(id, quiet = false) {
@@ -284,7 +285,7 @@
     try{const url=location.origin+"/?communityGame="+encodeURIComponent(game.id);await shareInChat("🎮 I shared a game with you: "+game.title+" | Open OXIDE → Multiplayer Arcade → Community Game Engine. Game #"+game.id+" | "+url);}
     catch(error){say(error.message);}
   };
-  let callPc=null,callStream=null,callPoll=null,callCursor=0,activeCall=null,callInitiator=false;
+  let callPc=null,callStream=null,callPoll=null,incomingPoll=null,incomingCursor=0,callCursor=0,activeCall=null,callInitiator=false;
   const callApi=(type,payload={})=>api("/api/messaging/conversations/"+encodeURIComponent(activeCall.chatId)+"/calls/"+encodeURIComponent(activeCall.id)+"/signals",{method:"POST",body:body({type,payload})});
   async function sendIce(candidate){try{await callApi("ice",candidate.toJSON?candidate.toJSON():candidate);}catch(error){say("Call connection issue: "+error.message);}}
   async function startMedia(mode){
@@ -307,6 +308,29 @@
     $("msg-call-title").textContent=mode==="voice"?"OXIDE voice call":"OXIDE video call";
     $("msg-call-local").style.display=mode==="video"?"block":"none";
     $("msg-call-remote").style.display=mode==="video"?"block":"none";
+  }
+  async function checkIncomingCall(){
+    if(!currentUser||!activeChatId||activeCall)return;
+    try{
+      const data=await api("/api/messaging/conversations/"+encodeURIComponent(activeChatId)+"/calls/incoming?after="+incomingCursor);
+      for(const invite of data.invites){
+        incomingCursor=Math.max(incomingCursor,Number(invite.id));
+        if(activeCall)continue;
+        const mode=invite.payload?.mode==="voice"?"voice":"video";
+        const accept=confirm("Incoming "+mode+" call from another chat member. Join?");
+        activeCall={id:invite.call_id,chatId:activeChatId,mode,incomingHandled:true};
+        callCursor=Number(invite.id);
+        if(!accept){await callApi("reject");activeCall=null;continue;}
+        try{await createPeer(mode);showCall(mode);await beginCallPolling();say("Joining call…");}
+        catch(error){say("Could not join call: "+error.message);await endCall(true);}
+        break;
+      }
+    }catch(error){/* chat refresh will surface session errors */}
+  }
+  function startIncomingCallChecks(){
+    clearInterval(incomingPoll);
+    incomingPoll=setInterval(checkIncomingCall,1800);
+    checkIncomingCall();
   }
   async function pollCallSignals(){
     if(!activeCall)return;
