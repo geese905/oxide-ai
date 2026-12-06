@@ -1036,7 +1036,7 @@ $("coverflow-next").addEventListener("click",()=>{if(cloudAudioTracks.length)pla
 
 
 // OXIDE Music Studio: private albums, album Cover Flow, and editable emblem layers.
-let musicAlbums=[],activeMusicAlbumId=null,studioFlowIndex=0,emblemLayers=[],emblemSelected=-1,emblemMode="select",emblemBackground="#101820",emblemDrawing=null;
+let musicAlbums=[],activeMusicAlbumId=null,studioFlowIndex=0,emblemLayers=[],emblemSelected=-1,emblemMode="select",emblemBackground="#101820",emblemDrawing=null,emblemBaseImage=null;
 const emblemCanvas=$("emblem-canvas"),emblemCtx=emblemCanvas?.getContext("2d");
 function openMusicStudio(){ $("music-studio-overlay").classList.add("open");$("music-studio-overlay").setAttribute("aria-hidden","false");loadMusicAlbums(); }
 function closeMusicStudio(){ $("music-studio-overlay").classList.remove("open");$("music-studio-overlay").setAttribute("aria-hidden","true"); }
@@ -1072,13 +1072,13 @@ function selectMusicAlbum(id){
   const span=document.createElement("span");span.textContent=track.filename;label.append(cb,span);root.append(label);
  });
 }
-$("edit-album-cover").addEventListener("click",()=>{const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;$("emblem-album-name").value=a.name;emblemLayers=[];emblemSelected=-1;emblemBackground="#101820";$("emblem-background").value=emblemBackground;renderEmblem();$("emblem-note").textContent="Edit this album's cover, then save to replace it.";document.querySelector('[data-music-tab="emblem"]').click();});
+$("edit-album-cover").addEventListener("click",()=>{const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;activeMusicAlbumId=Number(a.id);$("emblem-album-name").value=a.name;emblemLayers=[];emblemSelected=-1;emblemBackground="#101820";$("emblem-background").value=emblemBackground;emblemBaseImage=null;if(a.cover_data){const image=new Image();image.onload=()=>{emblemBaseImage=image;renderEmblem();};image.src=a.cover_data;}renderEmblem();$("emblem-note").textContent="Add new text, shapes, and drawings over the existing cover, then save.";document.querySelector('[data-music-tab="emblem"]').click();});
 $("save-album-songs").addEventListener("click",async()=>{
  const a=musicAlbums.find(x=>Number(x.id)===activeMusicAlbumId);if(!a)return;
  const ids=[...$("music-album-songs").querySelectorAll("input:checked")].map(x=>Number(x.value));
  try{const r=await fetch("/api/account/music/albums/"+a.id,{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:a.name,track_ids:ids,cover_data:a.cover_data||""})});const d=await r.json();if(!r.ok)throw new Error(d.error);Object.assign(a,d.album);renderMusicAlbums();$("music-album-description").textContent="Saved "+ids.length+" songs in this album.";}catch(e){$("music-album-description").textContent=e.message;}
 });
-$("new-music-album").addEventListener("click",()=>{activeMusicAlbumId=null;emblemLayers=[];emblemSelected=-1;$("emblem-album-name").value="";$("emblem-note").textContent="Design a cover, then save your new album.";renderEmblem();document.querySelector('[data-music-tab="emblem"]').click();});
+$("new-music-album").addEventListener("click",()=>{activeMusicAlbumId=null;emblemLayers=[];emblemSelected=-1;emblemBaseImage=null;$("emblem-album-name").value="";$("emblem-note").textContent="Design a cover, then save your new album.";renderEmblem();document.querySelector('[data-music-tab="emblem"]').click();});
 function renderStudioCoverflow(){
  const root=$("studio-coverflow");if(!root)return;root.replaceChildren();$("studio-coverflow-position").textContent=musicAlbums.length?(studioFlowIndex+1)+" / "+musicAlbums.length:"0 / 0";
  if(!musicAlbums.length){root.textContent="Create an album to start your Cover Flow.";return;}
@@ -1089,6 +1089,7 @@ $("studio-flow-next").addEventListener("click",()=>{if(musicAlbums.length){studi
 function renderEmblem(){
  if(!emblemCtx)return;const c=emblemCanvas;emblemCtx.clearRect(0,0,c.width,c.height);emblemCtx.fillStyle=emblemBackground;emblemCtx.fillRect(0,0,c.width,c.height);
  emblemCtx.strokeStyle="#ffffff18";emblemCtx.lineWidth=1;for(let n=0;n<=512;n+=32){emblemCtx.beginPath();emblemCtx.moveTo(n,0);emblemCtx.lineTo(n,512);emblemCtx.stroke();emblemCtx.beginPath();emblemCtx.moveTo(0,n);emblemCtx.lineTo(512,n);emblemCtx.stroke();}
+ if(emblemBaseImage)emblemCtx.drawImage(emblemBaseImage,0,0,512,512);
  emblemLayers.forEach((layer,i)=>{emblemCtx.save();emblemCtx.translate(layer.x,layer.y);emblemCtx.rotate((layer.rotation||0)*Math.PI/180);emblemCtx.fillStyle=layer.color;emblemCtx.strokeStyle=layer.color;emblemCtx.lineWidth=layer.size/12;
   if(layer.type==="text"){emblemCtx.font="900 "+layer.size+"px Impact, sans-serif";emblemCtx.textAlign="center";emblemCtx.textBaseline="middle";emblemCtx.shadowColor=layer.color;emblemCtx.shadowBlur=8;emblemCtx.fillText(layer.text||"OXIDE",0,0,440);}
   else if(layer.type==="circle"){emblemCtx.beginPath();emblemCtx.arc(0,0,layer.size/2,0,Math.PI*2);emblemCtx.fill();}
