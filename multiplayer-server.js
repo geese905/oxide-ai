@@ -99,7 +99,7 @@ function dealRoom(room,state){
     state.dealer=[state.deck.pop(),state.deck.pop()];
     state.phase="playing";
     state.turn=state.players.find(p=>p.status==="playing")?.username||null;
-    if(isNatural(state.dealer)||!state.turn)settleBlackjack(state);
+    if(isNatural(state.dealer)||!state.turn){while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());settleBlackjack(state);}
   }else{
     state.pot=state.players.length*ante;
     state.players.forEach(p=>{p.hand=Array.from({length:5},()=>state.deck.pop());p.status="draw";});
