@@ -41,6 +41,31 @@ function bjValue(hand) {
   while(total>21&&aces){total-=10;aces--;}
   return total;
 }
+function isNatural(hand) { return Array.isArray(hand) && hand.length===2 && bjValue(hand)===21; }
+function settleBlackjack(state) {
+  const dealerScore=bjValue(state.dealer||[]);
+  const dealerNatural=isNatural(state.dealer||[]);
+  const outcomes=[];
+  for(const p of state.players||[]) {
+    const score=bjValue(p.hand||[]);
+    const playerNatural=isNatural(p.hand||[]);
+    let result;
+    let payout=0;
+    if(playerNatural&&dealerNatural) { result="push"; payout=10; }
+    else if(playerNatural) { result="blackjack"; payout=25; }
+    else if(dealerNatural) result="lose";
+    else if(score>21) result="bust";
+    else if(dealerScore>21||score>dealerScore) { result="win"; payout=20; }
+    else if(score===dealerScore) { result="push"; payout=10; }
+    else result="lose";
+    p.chips=(Number(p.chips)||0)+payout;
+    p.status=result==="bust"?"bust":"stood";
+    outcomes.push(p.username+": "+result);
+  }
+  state.winner=outcomes.join(" · ");
+  state.phase="finished";
+  state.turn=null;
+}
 function pokerRank(hand) {
   const vals=hand.map(c=>c.value).sort((a,b)=>b-a), counts={};
   hand.forEach(c=>counts[c.value]=(counts[c.value]||0)+1);
@@ -70,10 +95,11 @@ function dealRoom(room,state){
   state.players.forEach(p=>{p.chips-=ante;});
   if(room.game_type==="blackjack"){
     state.pot=0;
-    state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status="playing";});
+    state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status=bjValue(p.hand)===21?"stood":"playing";});
     state.dealer=[state.deck.pop(),state.deck.pop()];
     state.phase="playing";
-    state.turn=state.players[0].username;
+    state.turn=state.players.find(p=>p.status==="playing")?.username||null;
+    if(isNatural(state.dealer)||!state.turn)settleBlackjack(state);
   }else{
     state.pot=state.players.length*ante;
     state.players.forEach(p=>{p.hand=Array.from({length:5},()=>state.deck.pop());p.status="draw";});
@@ -231,24 +257,23 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
         return res.status(409).json({error:"Everyone must press Ready before OXIDE deals the cards."});
       }else if(room.game_type==="blackjack"){
         if(state.phase!=="playing"||state.turn!==player.username)return res.status(409).json({error:"Wait for your turn."});
-        if(action==="hit"){player.hand.push(state.deck.pop());if(bjValue(player.hand)>=21){player.status="stood";}}
-        else if(action==="stand")player.status="stood";
+        if(action==="hit"){
+          player.hand.push(state.deck.pop());
+          const score=bjValue(player.hand);
+          if(score>=21)player.status=score>21?"bust":"stood";
+        }else if(action==="stand")player.status="stood";
         else return res.status(400).json({error:"Choose hit or stand."});
         const next=state.players.find(p=>p.status==="playing");
         if(next)state.turn=next.username;
         else{
-          const dealer=()=>{while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());};
-          dealer();
-          const dealerScore=bjValue(state.dealer);
-          const outcomes=[];
-          for(const p of state.players){const score=bjValue(p.hand);let result=score>21?"bust":dealerScore>21||score>dealerScore?"win":score===dealerScore?"push":"lose";if(result==="win")p.chips+=20;if(result==="push")p.chips+=10;outcomes.push(p.username+": "+result);}
-          state.winner=outcomes.join(" · ");state.phase="finished";state.turn=null;
+          while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());
+          settleBlackjack(state);
         }
       }else{
         if(state.phase!=="draw"||state.turn!==player.username)return res.status(409).json({error:"Wait for your turn."});
         if(action==="draw"){
           const raw= req.body?.discard;
-          if(!Array.isArray(raw)||raw.length>5||raw.some(n=>!Number.isInteger(n)||n<0||n>4)||new Set(raw).size!==raw.length||player.hand.length!==5||state.deck.length<raw.length)return res.status(400).json({error:"Choose up to five different cards to replace."});
+          if(!Array.isArray(raw)||raw.length>5||raw.some(n=>!Number.isInteger(n)||n<0||n>4)||new Set(raw).size!==raw.length||player.hand.length!==5||state.deck.length<raw.length)return res.status(400).json({error:state.deck.length===0?"No replacement cards remain in the deck.":"Only "+state.deck.length+" replacement card(s) remain in the deck. Select fewer cards."});
           const discard=raw;
           const keep=player.hand.filter((_,i)=>!discard.includes(i));
           player.hand=keep.concat(discard.map(()=>state.deck.pop()));player.status="done";
@@ -305,16 +330,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
       }
       if(!state.turn && state.players.length && state.phase==="playing"){
         while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());
-        const dealerScore=bjValue(state.dealer);
-        const outcomes=[];
-        for(const p of state.players){
-          const score=bjValue(p.hand);
-          const result=score>21?"bust":dealerScore>21||score>dealerScore?"win":score===dealerScore?"push":"lose";
-          if(result==="win")p.chips+=20;
-          if(result==="push")p.chips+=10;
-          outcomes.push(p.username+": "+result);
-        }
-        state.winner=outcomes.join(" · ");state.phase="finished";
+        settleBlackjack(state);
       }else if(!state.turn && state.players.length && state.phase==="draw"){
         const ranked=state.players.map(p=>({p,rank:pokerRank(p.hand)})).sort((a,b)=>compareRank(b.rank,a.rank));
         const best=ranked[0].rank,winners=ranked.filter(x=>compareRank(x.rank,best)===0);
