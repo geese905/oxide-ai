@@ -222,7 +222,13 @@
       const chips = document.createElement("span");
       chips.className = "game-seat-chips";
       chips.textContent = (Number(player.chips) || 0) + " chips";
-      seat.append(name, status, chips);
+      const cardCount = document.createElement("span");
+      cardCount.className = "game-seat-meta game-card-count";
+      const visibleCardCount = Number.isFinite(Number(player.cardCount))
+        ? Math.max(0, Number(player.cardCount))
+        : (Array.isArray(player.hand) ? player.hand.length : 0);
+      cardCount.textContent = visibleCardCount + (visibleCardCount === 1 ? " card" : " cards");
+      seat.append(name, status, chips, cardCount);
 
       if (player.hand?.length) {
         const cards = document.createElement("div");
@@ -235,7 +241,7 @@
       } else if (isPoker && room.phase === "draw" && player.username !== me) {
         const hidden = document.createElement("div");
         hidden.className = "game-cards";
-        for (let i = 0; i < 5; i++) hidden.append(makeCardBack());
+        for (let i = 0; i < visibleCardCount; i++) hidden.append(makeCardBack());
         seat.append(hidden);
       } else if (!isPoker && room.phase === "playing" && player.username !== me) {
         const hidden = document.createElement("small");
@@ -244,12 +250,6 @@
         seat.append(hidden);
       }
 
-      if (player.score !== null && player.score !== undefined) {
-        const score = document.createElement("span");
-        score.className = "game-seat-meta";
-        score.textContent = "Hand total: " + player.score;
-        seat.append(score);
-      }
       players.append(seat);
     });
 
