@@ -113,7 +113,8 @@ function safeRoom(room, username) {
   const players=(state.players||[]).map(p=>({
     username:p.username, chips:p.chips, status:p.status||"waiting",
     hand:room.game_type==="blackjack" && state.phase==="playing" && p.username!==username ? [] : (room.game_type==="poker" && state.phase!=="showdown" && p.username!==username ? [] : p.hand||[]),
-    score:room.game_type==="blackjack" && p.hand?.length ? bjValue(p.hand) : null
+    cardCount:Array.isArray(p.hand)?p.hand.length:0,
+    score:null
   }));
   return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,readyCount:(state.players||[]).filter(p=>p.status==="ready").length,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
