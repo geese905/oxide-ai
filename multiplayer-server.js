@@ -99,7 +99,7 @@ function dealRoom(room,state){
     state.dealer=[state.deck.pop(),state.deck.pop()];
     state.phase="playing";
     state.turn=state.players.find(p=>p.status==="playing")?.username||null;
-    if(isNatural(state.dealer)||!state.turn){while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());settleBlackjack(state);}
+    if(isNatural(state.dealer)||!state.turn){while(bjValue(state.dealer)<17&&state.deck.length)state.dealer.push(state.deck.pop());settleBlackjack(state);}
   }else{
     state.pot=state.players.length*ante;
     state.players.forEach(p=>{p.hand=Array.from({length:5},()=>state.deck.pop());p.status="draw";});
@@ -258,6 +258,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
       }else if(room.game_type==="blackjack"){
         if(state.phase!=="playing"||state.turn!==player.username)return res.status(409).json({error:"Wait for your turn."});
         if(action==="hit"){
+          if(!state.deck.length)return res.status(409).json({error:"No cards remain in the deck. You must stand."});
           player.hand.push(state.deck.pop());
           const score=bjValue(player.hand);
           if(score>=21)player.status=score>21?"bust":"stood";
@@ -266,7 +267,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
         const next=state.players.find(p=>p.status==="playing");
         if(next)state.turn=next.username;
         else{
-          while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());
+          while(bjValue(state.dealer)<17&&state.deck.length)state.dealer.push(state.deck.pop());
           settleBlackjack(state);
         }
       }else{
@@ -329,7 +330,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
         state.turn=next?.username||null;
       }
       if(!state.turn && state.players.length && state.phase==="playing"){
-        while(bjValue(state.dealer)<17)state.dealer.push(state.deck.pop());
+        while(bjValue(state.dealer)<17&&state.deck.length)state.dealer.push(state.deck.pop());
         settleBlackjack(state);
       }else if(!state.turn && state.players.length && state.phase==="draw"){
         const ranked=state.players.map(p=>({p,rank:pokerRank(p.hand)})).sort((a,b)=>compareRank(b.rank,a.rank));
