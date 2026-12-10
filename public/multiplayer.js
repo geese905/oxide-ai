@@ -217,7 +217,7 @@
       name.textContent = "@" + player.username + (player.username === me ? " · YOU" : "");
       const status = document.createElement("span");
       status.className = "game-seat-meta";
-      const statusLabels={ready:"Ready",not_ready:"Not ready",playing:"Playing",stood:"Standing",draw:"Choosing cards",done:"Done"};
+      const statusLabels={ready:"Ready",not_ready:"Not ready",playing:"Playing",stood:"Standing",bust:"Busted",draw:"Choosing cards",done:"Done"};
       status.textContent = statusLabels[player.status] || player.status || "Waiting";
       const chips = document.createElement("span");
       chips.className = "game-seat-chips";
@@ -271,7 +271,7 @@
     $("game-leave").hidden = false;
     $("game-delete").hidden = !isHost;
     $("game-delete").disabled = !isHost;
-    $("game-start").disabled = !hostCanStart;
+    $("game-start").disabled = actionInFlight;
     $("game-blackjack-actions").hidden = isPoker || room.phase !== "playing";
     $("game-poker-actions").hidden = !isPoker || room.phase !== "draw";
     $("game-hit").disabled = room.turn !== me;
