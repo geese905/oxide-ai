@@ -237,6 +237,33 @@
     const potDisplay = makeChipDisplay(room.pot || 0, "pot");
     potDisplay.setAttribute("aria-label", "Pot: " + (Number(room.pot) || 0) + " chips");
     $("game-pot").replaceChildren(potDisplay);
+    const centerBets = $("game-bets-display");
+    if (centerBets) {
+      centerBets.replaceChildren();
+      const title = document.createElement("strong");
+      title.className = "game-bets-title";
+      title.textContent = room.phase === "waiting" ? "CHIPS ON THE TABLE" : "TABLE CONTRIBUTIONS";
+      centerBets.append(title);
+      const contributions = document.createElement("div");
+      contributions.className = "game-bets-list";
+      room.players.forEach(player => {
+        const amount = Math.max(0, Number(room.bets?.[player.username]) || 0);
+        if (!amount) return;
+        const entry = document.createElement("div");
+        entry.className = "game-bet-entry";
+        const who = document.createElement("span");
+        who.textContent = "@" + player.username;
+        entry.append(who, makeChipDisplay(amount, "bet"));
+        contributions.append(entry);
+      });
+      if (!contributions.childElementCount) {
+        const empty = document.createElement("span");
+        empty.className = "game-bets-empty";
+        empty.textContent = "Place your chips here before the deal";
+        contributions.append(empty);
+      }
+      centerBets.append(contributions);
+    }
     $("game-phase").textContent = String(room.phase || "waiting").replace(/-/g, " ").toUpperCase();
 
     const dealerCaption = $("game-dealer-area") || $("game-dealer")?.parentElement;
@@ -318,8 +345,22 @@
     const isHost = room.hostUsername === me;
     const mySeat = room.players.find(player=>player.username===me);
     $("game-start").hidden = room.phase !== "waiting";
-    $("game-start").disabled = actionInFlight;
+    $("game-start").disabled = actionInFlight || !(Number(room.bets?.[me]) > 0);
     $("game-start").textContent = mySeat?.status === "ready" ? "Cancel Ready" : "Ready Up";
+    const wagerControls = $("game-wager-controls");
+    if (wagerControls) wagerControls.hidden = room.phase !== "waiting";
+    const wagerInput = $("game-wager-amount");
+    if (wagerInput) {
+      const currentWager = Number(room.bets?.[me]) || 0;
+      if (document.activeElement !== wagerInput) wagerInput.value = String(currentWager || 10);
+      wagerInput.max = String((Number(mySeat?.chips) || 0) + currentWager);
+      wagerInput.disabled = actionInFlight || mySeat?.status === "ready";
+    }
+    const wagerButton = $("game-wager-submit");
+    if (wagerButton) {
+      wagerButton.textContent = Number(room.bets?.[me]) > 0 ? "Update chips" : "Put chips in";
+      wagerButton.disabled = actionInFlight || mySeat?.status === "ready";
+    }
     rematchButton.hidden = !["finished","showdown"].includes(room.phase);
     rematchButton.disabled = actionInFlight;
     $("game-leave").hidden = false;
@@ -500,6 +541,12 @@
     if (event.key === "Enter") joinRoom($("game-room-code").value);
   });
   $("game-start").addEventListener("click", () => action("ready"));
+  $("game-wager-submit")?.addEventListener("click", () => {
+    const input = $("game-wager-amount");
+    const amount = Number(input?.value);
+    if (!Number.isSafeInteger(amount) || amount < 1) return say("Enter a whole number of chips greater than zero.");
+    action("bet", { amount });
+  });
   $("game-hit").addEventListener("click", () => action("hit"));
   $("game-stand").addEventListener("click", () => action("stand"));
   $("game-poker-draw").addEventListener("click", () => action("draw", { discard: [...discardSelection].sort((a,b) => a-b) }));
