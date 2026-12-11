@@ -114,7 +114,7 @@ function safeRoom(room, username) {
     username:p.username, chips:p.chips, status:p.status||"waiting",
     hand:room.game_type==="blackjack" && state.phase==="playing" && p.username!==username ? [] : (room.game_type==="poker" && state.phase!=="showdown" && p.username!==username ? [] : p.hand||[]),
     cardCount:Array.isArray(p.hand)?p.hand.length:0,
-    score:null
+    score:room.game_type==="blackjack" && p.username===username && Array.isArray(p.hand) ? bjValue(p.hand) : null
   }));
   return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,readyCount:(state.players||[]).filter(p=>p.status==="ready").length,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
@@ -242,7 +242,6 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
       const player=state.players.find(p=>p.username===req.gameUser.username);
       if(!player)return res.status(403).json({error:"You are not in this game."});
       if(action==="rematch"){
-        if(String(room.owner_id)!==String(req.gameUser.id))return res.status(403).json({error:"Only the host can start a rematch."});
         if(!["finished","showdown"].includes(state.phase))return res.status(409).json({error:"Finish the current hand before starting a rematch."});
         if(state.players.length<2)return res.status(409).json({error:"At least two players must remain for another hand."});
         state.players.forEach(p=>{p.hand=[];p.status="not_ready";});
