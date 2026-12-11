@@ -49,14 +49,15 @@ function settleBlackjack(state) {
   for(const p of state.players||[]) {
     const score=bjValue(p.hand||[]);
     const playerNatural=isNatural(p.hand||[]);
+    const wager=Math.max(0,Number(state.bets?.[p.username])||0);
     let result;
     let payout=0;
-    if(playerNatural&&dealerNatural) { result="push"; payout=10; }
-    else if(playerNatural) { result="blackjack"; payout=25; }
+    if(playerNatural&&dealerNatural) { result="push"; payout=wager; }
+    else if(playerNatural) { result="blackjack"; payout=Math.floor(wager*2.5); }
     else if(dealerNatural) result="lose";
     else if(score>21) result="bust";
-    else if(dealerScore>21||score>dealerScore) { result="win"; payout=20; }
-    else if(score===dealerScore) { result="push"; payout=10; }
+    else if(dealerScore>21||score>dealerScore) { result="win"; payout=wager*2; }
+    else if(score===dealerScore) { result="push"; payout=wager; }
     else result="lose";
     p.chips=(Number(p.chips)||0)+payout;
     p.status=result==="bust"?"bust":"stood";
@@ -86,13 +87,11 @@ function pokerRank(hand) {
 }
 function compareRank(a,b){for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)?1:-1;}return 0;}
 function dealRoom(room,state){
-  const ante=10;
   if(state.players.length<2)throw new Error("At least two players must be seated before dealing.");
-  if(state.players.some(p=>(Number(p.chips)||0)<ante))throw new Error("Every player needs at least 10 chips to start.");
+  if(state.players.some(p=>!(Number(state.bets?.[p.username])>0)))throw new Error("Every player must put chips in before the deal.");
   state.deck=deck();
   state.winner=null;
-  state.ante=ante;
-  state.players.forEach(p=>{p.chips-=ante;});
+  state.ante=0;
   if(room.game_type==="blackjack"){
     state.pot=0;
     state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status=bjValue(p.hand)===21?"stood":"playing";});
@@ -116,7 +115,7 @@ function safeRoom(room, username) {
     cardCount:Array.isArray(p.hand)?p.hand.length:0,
     score:room.game_type==="blackjack" && p.username===username && Array.isArray(p.hand) ? bjValue(p.hand) : null
   }));
-  return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,readyCount:(state.players||[]).filter(p=>p.status==="ready").length,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,ante:state.ante||10,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
+  return {code:room.code,title:room.title,game:room.game_type,status:room.status,passwordProtected:Boolean(room.password_hash),hostId:room.owner_id,hostUsername:state.players?.[0]?.username||null,players,readyCount:(state.players||[]).filter(p=>p.status==="ready").length,phase:state.phase||"waiting",dealer:room.game_type==="blackjack"?(state.phase==="finished"?state.dealer||[]:(state.dealer||[]).slice(0,1)):undefined,pot:state.pot||0,bets:state.bets||{},ante:state.ante||0,turn:state.turn||null,winner:state.winner||null,updatedAt:room.updated_at};
 }
 async function loadRoom(code) {
   const r=await pool.query("SELECT * FROM oxide_game_rooms WHERE code=$1",[code.toUpperCase()]);
@@ -172,7 +171,7 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
       if(roomPassword.length>100)return res.status(400).json({error:"Table password must be 100 characters or fewer."});
       const passwordSalt=roomPassword?crypto.randomBytes(16).toString("hex"):null;
       const passwordHash=roomPassword?crypto.scryptSync(roomPassword,passwordSalt,64).toString("hex"):null;
-      const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"not_ready"}],dealer:[],deck:[],pot:0,ante:10,turn:null,winner:null};
+      const state={phase:"waiting",players:[{username:req.gameUser.username,hand:[],chips:1000,status:"not_ready"}],dealer:[],deck:[],pot:0,bets:{},ante:0,turn:null,winner:null};
       const client=await pool.connect();
       try{
         await client.query("BEGIN");
@@ -245,9 +244,22 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
         if(!["finished","showdown"].includes(state.phase))return res.status(409).json({error:"Finish the current hand before starting a rematch."});
         if(state.players.length<2)return res.status(409).json({error:"At least two players must remain for another hand."});
         state.players.forEach(p=>{p.hand=[];p.status="not_ready";});
-        state.dealer=[];state.deck=[];state.pot=0;state.turn=null;state.winner=null;state.phase="waiting";
+        state.dealer=[];state.deck=[];state.pot=0;state.bets={};state.turn=null;state.winner=null;state.phase="waiting";
+      }else if(action==="bet"){
+        if(state.phase!=="waiting")return res.status(409).json({error:"You can only add chips before the deal."});
+        const amount=Number(req.body?.amount);
+        if(!Number.isSafeInteger(amount)||amount<1)return res.status(400).json({error:"Enter a whole number of chips greater than zero."});
+        const previous=Math.max(0,Number(state.bets?.[player.username])||0);
+        const available=(Number(player.chips)||0)+previous;
+        if(amount>available)return res.status(400).json({error:"You only have "+available+" chips available."});
+        player.chips=available-amount;
+        state.bets=state.bets||{};
+        state.bets[player.username]=amount;
+        state.pot=Object.values(state.bets).reduce((sum,value)=>sum+(Number(value)||0),0);
+        player.status="not_ready";
       }else if(action==="ready"){
         if(state.phase!=="waiting")return res.status(409).json({error:"This hand has already started."});
+        if(player.status!=="ready"&&!(Number(state.bets?.[player.username])>0))return res.status(409).json({error:"Put chips in before you ready up."});
         player.status=player.status==="ready"?"not_ready":"ready";
         if(state.players.length>=2&&state.players.every(p=>p.status==="ready")){
           try{dealRoom(room,state);}
@@ -322,6 +334,12 @@ export function attachMultiplayer(app, baseReady = Promise.resolve()) {
       const state=room.state||{};
       const isHost=String(room.owner_id)===String(req.gameUser.id);
       const leaving= (state.players||[]).find(p=>p.username===req.gameUser.username);
+      if(state.phase==="waiting"&&leaving){
+        const refund=Math.max(0,Number(state.bets?.[leaving.username])||0);
+        leaving.chips=(Number(leaving.chips)||0)+refund;
+        if(state.bets)delete state.bets[leaving.username];
+        state.pot=Object.values(state.bets||{}).reduce((sum,value)=>sum+(Number(value)||0),0);
+      }
       state.players=(state.players||[]).filter(p=>p.username!==req.gameUser.username);
       await client.query("DELETE FROM oxide_game_players WHERE room_id=$1 AND user_id=$2",[room.id,req.gameUser.id]);
       if(state.turn===req.gameUser.username){
