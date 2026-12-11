@@ -345,8 +345,10 @@
     const isHost = room.hostUsername === me;
     const mySeat = room.players.find(player=>player.username===me);
     $("game-start").hidden = room.phase !== "waiting";
-    $("game-start").disabled = actionInFlight || !(Number(room.bets?.[me]) > 0);
     $("game-start").textContent = mySeat?.status === "ready" ? "Cancel Ready" : "Ready Up";
+    // A player can cancel readiness, but must wager before initially readying up.
+    $("game-start").disabled = actionInFlight ||
+      (mySeat?.status !== "ready" && !(Number(room.bets?.[me]) > 0));
     const wagerControls = $("game-wager-controls");
     if (wagerControls) wagerControls.hidden = room.phase !== "waiting";
     const wagerInput = $("game-wager-amount");
@@ -366,7 +368,6 @@
     $("game-leave").hidden = false;
     $("game-delete").hidden = !isHost;
     $("game-delete").disabled = !isHost;
-    $("game-start").disabled = actionInFlight;
     $("game-blackjack-actions").hidden = isPoker || room.phase !== "playing";
     $("game-poker-actions").hidden = !isPoker || room.phase !== "draw";
     $("game-hit").disabled = room.turn !== me;
