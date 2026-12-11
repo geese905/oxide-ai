@@ -92,8 +92,8 @@ function dealRoom(room,state){
   state.deck=deck();
   state.winner=null;
   state.ante=0;
+  state.pot=Object.values(state.bets||{}).reduce((sum,value)=>sum+(Number(value)||0),0);
   if(room.game_type==="blackjack"){
-    state.pot=0;
     state.players.forEach(p=>{p.hand=[state.deck.pop(),state.deck.pop()];p.status=bjValue(p.hand)===21?"stood":"playing";});
     state.dealer=[state.deck.pop(),state.deck.pop()];
     state.phase="playing";
