@@ -510,13 +510,19 @@ body.phone-mode .network-indicators{gap:7px}
               <div class="game-seat-caption">DEALER</div>
               <div id="game-dealer" class="game-dealer"><div id="game-dealer-cards" class="game-cards"></div></div>
             </div>
+            <div id="game-bets-display" class="game-bets-display" aria-live="polite"></div>
             <div id="game-player-list" class="game-player-list table-seats"></div>
             <div class="game-table-center-mark">OXIDE CARD ROOM</div>
           </div>
         </div>
         <p id="game-status" class="game-status-line" role="status"></p>
         <div class="game-table-controls">
-          <button class="primary" id="game-start" type="button" hidden>Deal cards</button>
+          <div id="game-wager-controls" class="game-wager-controls" hidden>
+            <label for="game-wager-amount">Your chips</label>
+            <input id="game-wager-amount" type="number" min="1" step="1" value="10" inputmode="numeric" aria-label="Number of chips to put in">
+            <button class="primary" id="game-wager-submit" type="button">Put chips in</button>
+          </div>
+          <button class="primary" id="game-start" type="button" hidden>Ready Up</button>
           <div id="game-blackjack-actions" class="game-actions" hidden><button class="primary" id="game-hit" type="button">Hit</button><button class="secondary" id="game-stand" type="button">Stand</button></div>
           <div id="game-poker-actions" class="game-actions" hidden><p>Select cards to discard, then draw replacements.</p><button class="primary" id="game-poker-draw" type="button">Draw selected cards</button></div>
           <div class="game-actions"><button class="secondary" id="game-copy-code" type="button">Copy invite code</button><button class="secondary" id="game-leave" type="button">Leave table</button><button class="secondary" id="game-delete" type="button" hidden>Delete table</button></div>
