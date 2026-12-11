@@ -250,6 +250,13 @@
         seat.append(hidden);
       }
 
+      if (player.username === me && !isPoker && player.score !== null && player.score !== undefined) {
+        const ownTotal = document.createElement("span");
+        ownTotal.className = "game-seat-meta game-own-hand-total";
+        ownTotal.textContent = "Your hand: " + player.score;
+        seat.append(ownTotal);
+      }
+
       players.append(seat);
     });
 
@@ -267,7 +274,8 @@
     $("game-start").hidden = room.phase !== "waiting";
     $("game-start").disabled = actionInFlight;
     $("game-start").textContent = mySeat?.status === "ready" ? "Cancel Ready" : "Ready Up";
-    rematchButton.hidden = !(isHost && ["finished","showdown"].includes(room.phase));
+    rematchButton.hidden = !["finished","showdown"].includes(room.phase);
+    rematchButton.disabled = actionInFlight;
     $("game-leave").hidden = false;
     $("game-delete").hidden = !isHost;
     $("game-delete").disabled = !isHost;
