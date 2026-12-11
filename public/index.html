@@ -323,6 +323,39 @@ body.phone-mode .network-indicators{gap:7px}
  #game-active-room.is-fullscreen .game-table-felt{min-height:clamp(260px,42dvh,480px);height:auto}
 }
 
+/* Oval casino table and visible center wagers */
+#game-active-room.is-fullscreen .game-table{
+  border-radius:50% / 34%;
+}
+#game-active-room.is-fullscreen .game-table-felt{
+  border-radius:50% / 36%;
+}
+#game-active-room.is-fullscreen .game-bets-display{
+  position:relative;z-index:3;align-self:center;width:min(90%,620px);min-height:72px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  margin:4px auto 10px;padding:10px 16px;border:1px solid #e3c98a66;border-radius:18px;
+  background:radial-gradient(ellipse at center,#061c16cc,#06110dcc);
+  box-shadow:0 6px 22px #0005,inset 0 0 18px #caa35a12;
+}
+.game-bets-title{font-size:9px;letter-spacing:.2em;color:#e8d39e;font-weight:900}
+.game-bets-list{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+.game-bet-entry{display:flex;align-items:center;gap:7px;color:#fff;font-size:11px;font-weight:800}
+.game-bets-empty{font-size:10px;color:#c6d3c5}
+.oxide-chip-display-bet .oxide-chip-stack{height:23px;min-width:35px}
+.oxide-chip-display-bet .oxide-chip{width:19px;height:19px;flex-basis:19px;border-width:2px}
+.oxide-chip-display-bet .oxide-chip-amount{font-size:10px}
+.game-wager-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.game-wager-controls[hidden]{display:none}
+.game-wager-controls label{font-size:12px;color:var(--muted)}
+.game-wager-controls input{width:125px;min-height:40px;padding:8px 10px;background:#080c10;color:var(--text);border:1px solid var(--line);border-radius:7px}
+#game-active-room.is-fullscreen .game-table-center-mark{display:none}
+@media(max-width:650px){
+  #game-active-room.is-fullscreen .game-table{border-radius:34px}
+  #game-active-room.is-fullscreen .game-table-felt{border-radius:28px}
+  #game-active-room.is-fullscreen .game-bets-display{width:96%;padding:8px;margin:3px auto 8px}
+  #game-active-room.is-fullscreen .game-bets-list{gap:7px}
+  #game-active-room.is-fullscreen .game-bet-entry{font-size:10px}
+}
 </style>
 </head>
 <body>
