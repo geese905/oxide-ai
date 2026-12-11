@@ -31,6 +31,49 @@
   const cardRank = value => ({14:"A",13:"K",12:"Q",11:"J"}[value] || String(value));
   const cardIsRed = suit => suit === "♥" || suit === "♦";
 
+  function makeChipDisplay(amount, type = "seat") {
+    const value = Math.max(0, Number(amount) || 0);
+    const display = document.createElement("div");
+    display.className = "oxide-chip-display oxide-chip-display-" + type;
+    display.setAttribute("aria-label", value + " chips");
+    const stack = document.createElement("span");
+    stack.className = "oxide-chip-stack";
+    const colors = ["red", "blue", "green", "gold", "purple"];
+    const count = value > 0 ? Math.min(5, Math.max(1, Math.ceil(value / 20))) : 1;
+    for (let i = 0; i < count; i++) {
+      const chip = document.createElement("i");
+      chip.className = "oxide-chip oxide-chip-" + colors[i % colors.length];
+      chip.style.setProperty("--chip-layer", String(i));
+      stack.append(chip);
+    }
+    const amountLabel = document.createElement("span");
+    amountLabel.className = "oxide-chip-amount";
+    amountLabel.textContent = value.toLocaleString() + " chips";
+    display.append(stack, amountLabel);
+    return display;
+  }
+
+  function installChipStyles() {
+    if (document.getElementById("oxide-visual-chip-styles")) return;
+    const style = document.createElement("style");
+    style.id = "oxide-visual-chip-styles";
+    style.textContent = `
+      .oxide-chip-display{display:inline-flex;align-items:center;gap:9px;min-width:0;color:inherit}
+      .oxide-chip-stack{position:relative;display:inline-flex;align-items:center;min-width:42px;height:27px;padding-left:calc(var(--chip-count, 3)*0px)}
+      .oxide-chip{display:block;position:relative;width:23px;height:23px;flex:0 0 23px;margin-left:-7px;border:3px dashed rgba(255,255,255,.9);border-radius:50%;box-shadow:0 2px 4px #0008,inset 0 0 0 2px rgba(0,0,0,.16);transform:translateY(calc(var(--chip-layer)*-2px));}
+      .oxide-chip:first-child{margin-left:0}
+      .oxide-chip-red{background:#d94747}.oxide-chip-blue{background:#3479d4}.oxide-chip-green{background:#269b69}.oxide-chip-gold{background:#d5a52d}.oxide-chip-purple{background:#8655bd}
+      .oxide-chip-amount{font-size:.88em;font-weight:700;white-space:nowrap}
+      .oxide-chip-display-pot{justify-content:center;margin:5px auto 10px;padding:7px 13px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(0,0,0,.2);width:max-content;max-width:100%}
+      .oxide-chip-display-pot .oxide-chip{width:27px;height:27px;flex-basis:27px}
+      .game-seat-chips{display:flex;align-items:center;justify-content:center;margin:4px 0}
+      .game-seat-chips .oxide-chip-stack{height:23px}
+      .game-seat-chips .oxide-chip{width:19px;height:19px;flex-basis:19px;border-width:2px}
+      .game-seat-chips .oxide-chip-amount{font-size:.82em}
+    `;
+    document.head.append(style);
+  }
+
   function makeCard(card, options = {}) {
     const { selectable = false, index = -1 } = options;
     const label = document.createElement("label");
@@ -183,6 +226,7 @@
   rematchButton.addEventListener("click", () => action("rematch"));
 
   function renderRoom(room) {
+    installChipStyles();
     const panel = $("game-active-room");
     panel.hidden = false;
     panel.classList.add("is-fullscreen");
@@ -190,7 +234,9 @@
     $("game-table").classList.toggle("poker-table", isPoker);
     $("game-table").classList.toggle("blackjack-table", !isPoker);
     $("game-room-heading").textContent = room.title + " · " + room.game.toUpperCase() + " · " + room.code;
-    $("game-pot").textContent = "Pot: " + (room.pot || 0) + " chips";
+    const potDisplay = makeChipDisplay(room.pot || 0, "pot");
+    potDisplay.setAttribute("aria-label", "Pot: " + (Number(room.pot) || 0) + " chips");
+    $("game-pot").replaceChildren(potDisplay);
     $("game-phase").textContent = String(room.phase || "waiting").replace(/-/g, " ").toUpperCase();
 
     const dealerCaption = $("game-dealer-area") || $("game-dealer")?.parentElement;
@@ -219,9 +265,9 @@
       status.className = "game-seat-meta";
       const statusLabels={ready:"Ready",not_ready:"Not ready",playing:"Playing",stood:"Standing",bust:"Busted",draw:"Choosing cards",done:"Done"};
       status.textContent = statusLabels[player.status] || player.status || "Waiting";
-      const chips = document.createElement("span");
+      const chips = document.createElement("div");
       chips.className = "game-seat-chips";
-      chips.textContent = (Number(player.chips) || 0) + " chips";
+      chips.append(makeChipDisplay(player.chips || 0, "seat"));
       const cardCount = document.createElement("span");
       cardCount.className = "game-seat-meta game-card-count";
       const visibleCardCount = Number.isFinite(Number(player.cardCount))
